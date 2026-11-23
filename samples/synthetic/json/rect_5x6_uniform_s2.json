@@ -1,0 +1,20 @@
+{
+  "name": "rect_5x6_uniform_s2",
+  "source": "synthetic",
+  "shape": "rect",
+  "level": "mini",
+  "N": 5,
+  "C": 6,
+  "weight_mode": "uniform",
+  "seed": 2,
+  "k_zero": 1,
+  "meta": {},
+  "M": [
+    [1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1]
+  ],
+  "A": null
+}

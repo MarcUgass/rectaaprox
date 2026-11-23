@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rectapprox"
+version = "0.1.0"
+description = "Approximate a rectilinear module (boolean matrix) with at most k disjoint rectangles."
+requires-python = ">=3.10"
+# The library itself must only depend on numpy.
+dependencies = ["numpy"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+experiments = ["matplotlib", "pulp", "pandas", "ipykernel"]
+# Only needed to convert external datasets stored as PyTorch files (FloorSet).
+# CPU build is enough: pip install torch --index-url https://download.pytorch.org/whl/cpu
+floorset = ["torch"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,22 @@
+{
+  "name": "cutnotch2_7x5_uniform_s9",
+  "source": "synthetic",
+  "shape": "cutnotch2",
+  "level": "mini",
+  "N": 7,
+  "C": 5,
+  "weight_mode": "uniform",
+  "seed": 9,
+  "k_zero": 5,
+  "meta": {},
+  "M": [
+    [1, 1, 0, 0, 0],
+    [1, 1, 0, 0, 0],
+    [1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 0],
+    [1, 1, 1, 1, 0],
+    [0, 1, 1, 0, 0],
+    [0, 0, 1, 0, 0]
+  ],
+  "A": null
+}

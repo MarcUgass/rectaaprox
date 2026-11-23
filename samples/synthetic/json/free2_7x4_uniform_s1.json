@@ -1,0 +1,22 @@
+{
+  "name": "free2_7x4_uniform_s1",
+  "source": "synthetic",
+  "shape": "free2",
+  "level": "mini",
+  "N": 7,
+  "C": 4,
+  "weight_mode": "uniform",
+  "seed": 1,
+  "k_zero": 2,
+  "meta": {},
+  "M": [
+    [1, 1, 1, 1],
+    [1, 1, 1, 1],
+    [0, 0, 1, 1],
+    [0, 0, 1, 1],
+    [0, 0, 1, 1],
+    [0, 0, 1, 1],
+    [0, 0, 1, 1]
+  ],
+  "A": null
+}

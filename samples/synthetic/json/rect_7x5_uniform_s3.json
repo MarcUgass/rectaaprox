@@ -1,0 +1,22 @@
+{
+  "name": "rect_7x5_uniform_s3",
+  "source": "synthetic",
+  "shape": "rect",
+  "level": "mini",
+  "N": 7,
+  "C": 5,
+  "weight_mode": "uniform",
+  "seed": 3,
+  "k_zero": 1,
+  "meta": {},
+  "M": [
+    [1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1]
+  ],
+  "A": null
+}

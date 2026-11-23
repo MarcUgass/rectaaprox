@@ -1,0 +1,22 @@
+{
+  "name": "cutnotch1_7x6_uniform_s2",
+  "source": "synthetic",
+  "shape": "cutnotch1",
+  "level": "mini",
+  "N": 7,
+  "C": 6,
+  "weight_mode": "uniform",
+  "seed": 2,
+  "k_zero": 3,
+  "meta": {},
+  "M": [
+    [1, 1, 1, 1, 1, 0],
+    [1, 1, 1, 1, 1, 0],
+    [1, 1, 1, 0, 0, 0],
+    [1, 1, 1, 0, 0, 0],
+    [1, 1, 1, 0, 0, 0],
+    [1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1]
+  ],
+  "A": null
+}

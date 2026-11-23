@@ -1,0 +1,20 @@
+{
+  "name": "cut4_5x7_uniform_s2",
+  "source": "synthetic",
+  "shape": "cut4",
+  "level": "mini",
+  "N": 5,
+  "C": 7,
+  "weight_mode": "uniform",
+  "seed": 2,
+  "k_zero": 5,
+  "meta": {},
+  "M": [
+    [0, 1, 1, 1, 0, 0, 0],
+    [1, 1, 1, 1, 1, 0, 0],
+    [1, 1, 1, 1, 1, 1, 0],
+    [1, 1, 1, 1, 1, 1, 1],
+    [0, 1, 1, 1, 1, 0, 0]
+  ],
+  "A": null
+}

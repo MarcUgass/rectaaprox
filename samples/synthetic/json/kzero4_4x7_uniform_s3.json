@@ -1,0 +1,19 @@
+{
+  "name": "kzero4_4x7_uniform_s3",
+  "source": "synthetic",
+  "shape": "kzero4",
+  "level": "mini",
+  "N": 4,
+  "C": 7,
+  "weight_mode": "uniform",
+  "seed": 3,
+  "k_zero": 4,
+  "meta": {},
+  "M": [
+    [1, 1, 1, 0, 0, 1, 1],
+    [1, 1, 1, 1, 1, 1, 1],
+    [0, 1, 1, 1, 1, 1, 1],
+    [0, 1, 1, 0, 0, 0, 0]
+  ],
+  "A": null
+}

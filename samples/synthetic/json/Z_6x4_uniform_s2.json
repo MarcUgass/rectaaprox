@@ -1,0 +1,21 @@
+{
+  "name": "Z_6x4_uniform_s2",
+  "source": "synthetic",
+  "shape": "Z",
+  "level": "mini",
+  "N": 6,
+  "C": 4,
+  "weight_mode": "uniform",
+  "seed": 2,
+  "k_zero": 2,
+  "meta": {},
+  "M": [
+    [0, 0, 1, 1],
+    [0, 0, 1, 1],
+    [1, 1, 1, 1],
+    [1, 1, 1, 1],
+    [1, 1, 0, 0],
+    [1, 1, 0, 0]
+  ],
+  "A": null
+}

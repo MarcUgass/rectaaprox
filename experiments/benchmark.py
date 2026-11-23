@@ -1,0 +1,445 @@
+"""Run solvers on sets of samples and evaluate the results.
+
+Usage (from the project root):
+
+    # one method
+    .venv/bin/python experiments/benchmark.py run --samples samples/synthetic --k 1
+    # only some groups of shapes (random = free/kzero, families, realistic = cut/cutnotch)
+    .venv/bin/python experiments/benchmark.py run --samples samples/synthetic --k 1 \\
+        --groups families realistic
+    # several sources, k values and methods at once (compared side by side)
+    .venv/bin/python experiments/benchmark.py run --samples samples/synthetic samples/floorset \\
+        --k 1 2 3 --method auto exact
+    # show the summary of a previous run again (no recomputation)
+    .venv/bin/python experiments/benchmark.py show results/<run-folder>
+
+Each run writes to ``results/<date>_<time>_<methods>_k<ks>/`` (or ``--out``):
+- ``results.csv``: one row per sample x k x method (error, excess, defect, relative
+  error, time, rectangles found...);
+- ``summary.txt``: the summary printed in the terminal;
+- ``png/<folder>/worst_<method>_k<k>.png`` and ``best_<method>_k<k>.png``: solutions drawn
+  on top of the samples (the worst ones, and the best ones with error > 0), where
+  ``<folder>`` is ``all`` (every sample) or a group of shapes (random, families,
+  realistic, reference, floorset...); ``all/`` also has ``random_<method>_k<k>.png``.
+"""
+
+import argparse
+import csv
+import re
+import sys
+import time
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+from statistics import mean
+
+import numpy as np
+
+from rectapprox import Rectangle, evaluate, solve
+from samplegen.io import load_samples
+
+COLUMNS = [
+    "source", "name", "shape", "group", "level", "N", "C", "k_zero", "k", "method", "status",
+    "total", "excess", "defect", "relative", "module_weight", "time_ms", "n_rects",
+    "rects", "must_be_zero", "ok",
+]
+LEVEL_ORDER = ["mini", "small", "medium", "large"]
+
+# Groups of samples. Synthetic shapes are split in three; reference samples have their
+# own group; external datasets use their source name (e.g. "floorset").
+SYNTHETIC_GROUPS = ("random", "families", "realistic")
+_FAMILY_GROUP = {"free": "random", "kzero": "random", "cut": "realistic", "cutnotch": "realistic"}
+
+
+def group_of(source: str, shape: str) -> str:
+    """Group of a sample: random / families / realistic / reference / <dataset name>."""
+    if source == "reference":
+        return "reference"
+    if source != "synthetic":
+        return source
+    return _FAMILY_GROUP.get(re.sub(r"\d+$", "", shape), "families")
+
+
+def _ranks(values) -> np.ndarray:
+    """Ranks starting at 0; tied values share their average rank."""
+    values = np.asarray(values, dtype=float)
+    ranks = np.empty(len(values))
+    ranks[values.argsort(kind="mergesort")] = np.arange(len(values))
+    _, inverse, counts = np.unique(values, return_inverse=True, return_counts=True)
+    return (np.bincount(inverse, weights=ranks) / counts)[inverse]
+
+
+def spearman(x, y) -> float:
+    """Spearman rank correlation (no scipy needed); NaN if it cannot be computed."""
+    if len(x) < 3:
+        return float("nan")
+    rx, ry = _ranks(x), _ranks(y)
+    if rx.std() == 0 or ry.std() == 0:
+        return float("nan")
+    return float(np.corrcoef(rx, ry)[0, 1])
+
+
+# --- Running ------------------------------------------------------------------------------
+
+def encode_rects(rects: list[Rectangle]) -> str:
+    """Rectangles as text: 'r1:r2,c1:c2;...' (Python-style bounds)."""
+    return ";".join(f"{r.r1}:{r.r2},{r.c1}:{r.c2}" for r in rects)
+
+
+def decode_rects(text: str) -> list[Rectangle]:
+    rects = []
+    for part in filter(None, text.split(";")):
+        rows, cols = part.split(",")
+        (r1, r2), (c1, c2) = (map(int, rows.split(":")), map(int, cols.split(":")))
+        rects.append(Rectangle(r1, r2, c1, c2))
+    return rects
+
+
+def run_one(sample, k: int, method: str) -> tuple[dict, list[Rectangle]]:
+    """Solve one sample and evaluate the solution."""
+    row = {
+        "source": sample.source, "name": sample.name, "shape": sample.shape,
+        "group": group_of(sample.source, sample.shape), "level": sample.level, "N": sample.n_rows, "C": sample.n_cols,
+        "k_zero": sample.k_zero, "k": k, "method": method,
+        "must_be_zero": k >= sample.k_zero,
+    }
+    start = time.perf_counter()
+    try:
+        rects = solve(sample.M, k, weights=sample.A, method=method)
+    except NotImplementedError:
+        row.update(status="not implemented", ok="")
+        return row, []
+    elapsed = time.perf_counter() - start
+    report = evaluate(sample.M, rects, sample.A)
+    row.update(
+        status="ok", total=report.total, excess=report.excess, defect=report.defect,
+        relative=round(report.relative, 6), module_weight=report.module_weight,
+        time_ms=round(elapsed * 1000, 3), n_rects=len(rects), rects=encode_rects(rects),
+        ok=(report.total == 0) if row["must_be_zero"] else True,
+    )
+    return row, rects
+
+
+def run(args) -> None:
+    samples = []
+    for folder in args.samples:
+        found = load_samples(folder)
+        if not found:
+            sys.exit(f"No samples found in {folder} (generate them first)")
+        samples += found
+    if args.groups:
+        samples = [s for s in samples if group_of(s.source, s.shape) in args.groups]
+        if not samples:
+            sys.exit(f"No samples in groups {args.groups}")
+    ks = sorted(set(args.k))
+    methods = list(dict.fromkeys(args.method))
+    stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+    out = args.out or Path("results") / f"{stamp}_{'-'.join(methods)}_k{''.join(map(str, ks))}"
+    out.mkdir(parents=True, exist_ok=True)
+
+    rows, solutions = [], {}
+    total_jobs = len(samples) * len(ks) * len(methods)
+    done = 0
+    for sample in samples:
+        for k in ks:
+            for method in methods:
+                row, rects = run_one(sample, k, method)
+                rows.append(row)
+                solutions[(sample.name, k, method)] = rects
+                done += 1
+                if sys.stderr.isatty() and (done % 20 == 0 or done == total_jobs):
+                    print(f"\r  {done}/{total_jobs}", end="", file=sys.stderr, flush=True)
+    if sys.stderr.isatty():
+        print(file=sys.stderr)
+
+    with (out / "results.csv").open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=COLUMNS)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    groups = f" · groups={args.groups}" if args.groups else ""
+    text = summarize(rows, title=f"{', '.join(map(str, args.samples))}{groups} · k={ks} · {methods}")
+    (out / "summary.txt").write_text(strip_colors(text), encoding="utf-8")
+    print(text)
+
+    if args.images > 0:
+        by_name = {s.name: s for s in samples}
+        draw_sheets(rows, by_name, solutions, out / "png", args.images, args.seed)
+    print(f"\nresults → {out}")
+
+
+# --- Summary ------------------------------------------------------------------------------
+
+def _color(text: str, code: str) -> str:
+    return f"\033[{code}m{text}\033[0m" if sys.stdout.isatty() else text
+
+
+def strip_colors(text: str) -> str:
+    return re.sub(r"\033\[[0-9;]*m", "", text)
+
+
+def _kind(row: dict) -> str:
+    """Group for the summary: shape family without its parameter, or k_zero for datasets."""
+    if row["source"] in ("synthetic", "reference"):
+        return re.sub(r"\d+$", "", str(row["shape"]))
+    return f"k_zero={row['k_zero']}"
+
+
+def _table(header: list[str], lines: list[list[str]]) -> str:
+    widths = [max(len(strip_colors(str(x))) for x in col) for col in zip(header, *lines)]
+    def fmt(cells):
+        return "  ".join(str(c) + " " * (w - len(strip_colors(str(c)))) for c, w in zip(cells, widths))
+    return "\n".join([fmt(header), fmt(["-" * w for w in widths])] + [fmt(l) for l in lines])
+
+
+def _stats_line(label: str, group: list[dict]) -> list[str]:
+    rel = [float(r["relative"]) for r in group]
+    times = [float(r["time_ms"]) for r in group]
+    checked = [r for r in group if str(r["must_be_zero"]) == "True"]
+    fails = [r for r in checked if str(r["ok"]) != "True"]
+    check = "—" if not checked else (
+        _color(f"{len(checked)}/{len(checked)} ✓", "32") if not fails
+        else _color(f"{len(fails)} FAIL / {len(checked)}", "31;1"))
+    return [label, str(len(group)), f"{mean(rel):.1%}", f"{max(rel):.1%}", check,
+            f"{mean(times):.1f}", f"{max(times):.1f}"]
+
+
+def summarize(rows: list[dict], title: str = "") -> str:
+    header = ["group", "n", "rel. error", "max", "error=0 when k≥k_zero", "ms mean", "ms max"]
+    out = [title] if title else []
+    skipped = [r for r in rows if r["status"] == "not implemented"]
+    if skipped:
+        combos = sorted({(r["method"], int(r["k"])) for r in skipped})
+        out.append(_color("not implemented (skipped): "
+                          + ", ".join(f"{m} k={k}" for m, k in combos), "33"))
+    done = [r for r in rows if r["status"] == "ok"]
+    combos = sorted({(r["method"], int(r["k"])) for r in done}, key=lambda c: (c[1], c[0]))
+    for method, k in combos:
+        group = [r for r in done if r["method"] == method and int(r["k"]) == k]
+        out.append(f"\n=== method={method} · k={k} ===")
+        out.append(_level_group_table(group))
+        out.append(_correlation_line(group))
+        out.append("")
+        by_level = defaultdict(list)
+        for r in group:
+            by_level[(r["source"], r["level"])].append(r)
+        level_lines = [_stats_line(f"{src} · {lvl}", by_level[(src, lvl)])
+                       for src, lvl in sorted(by_level, key=lambda x: (x[0], LEVEL_ORDER.index(x[1])))]
+        level_lines.append(_stats_line("TOTAL", group))
+        out.append(_table(header, level_lines))
+        by_kind = defaultdict(list)
+        for r in group:
+            by_kind[_kind(r)].append(r)
+        out.append("")
+        out.append(_table(header, [_stats_line(kind, by_kind[kind]) for kind in sorted(by_kind)]))
+    out += compare(done, combos)
+    return "\n".join(out)
+
+
+def _group(row: dict) -> str:
+    return row.get("group") or group_of(row["source"], str(row["shape"]))
+
+
+def _group_order(groups) -> list[str]:
+    known = [g for g in SYNTHETIC_GROUPS + ("reference",) if g in groups]
+    return known + sorted(g for g in groups if g not in known)
+
+
+def _level_group_table(group: list[dict]) -> str:
+    """Mean relative error per size level (columns) and group of samples (rows)."""
+    cells = defaultdict(list)
+    for r in group:
+        cells[(_group(r), r["level"])].append(float(r["relative"]))
+    levels = [lv for lv in LEVEL_ORDER if any(lv == key[1] for key in cells)]
+    lines = []
+    for g in _group_order({key[0] for key in cells}):
+        line = [g]
+        for lv in levels:
+            values = cells.get((g, lv))
+            line.append(f"{mean(values):.0%} ({len(values)})" if values else "—")
+        lines.append(line)
+    return "mean relative error · group × size level (n)\n" + _table(["group"] + levels, lines)
+
+
+def _correlation_line(group: list[dict]) -> str:
+    """Spearman correlation between k_zero and the relative error, overall and per group."""
+    def corr(rows):
+        value = spearman([int(r["k_zero"]) for r in rows], [float(r["relative"]) for r in rows])
+        return "—" if value != value else f"{value:.2f}"  # NaN check
+    by_group = defaultdict(list)
+    for r in group:
+        by_group[_group(r)].append(r)
+    parts = [f"{g} {corr(by_group[g])}" for g in _group_order(by_group) if len(by_group[g]) >= 3]
+    return f"Spearman k_zero–error: {corr(group)}" + (f"  ({' · '.join(parts)})" if parts else "")
+
+
+def compare(done: list[dict], combos) -> list[str]:
+    """Side-by-side table when several methods ran for the same k."""
+    out = []
+    for k in sorted({c[1] for c in combos}):
+        methods = [m for m, kk in combos if kk == k]
+        if len(methods) < 2:
+            continue
+        rows = defaultdict(dict)
+        for r in done:
+            if int(r["k"]) == k:
+                rows[r["name"]][r["method"]] = float(r["total"])
+        wins = defaultdict(int)
+        ties = 0
+        for errors in rows.values():
+            if len(errors) < len(methods):
+                continue
+            best = min(errors.values())
+            winners = [m for m, e in errors.items() if e == best]
+            if len(winners) > 1:
+                ties += 1
+            else:
+                wins[winners[0]] += 1
+        lines = []
+        for m in methods:
+            group = [r for r in done if int(r["k"]) == k and r["method"] == m]
+            lines.append([m, f"{mean(float(r['relative']) for r in group):.1%}",
+                          f"{mean(float(r['time_ms']) for r in group):.1f}", str(wins[m])])
+        out.append(f"\n=== comparison · k={k} (ties: {ties}) ===")
+        out.append(_table(["method", "rel. error", "ms mean", "wins"], lines))
+    return out
+
+
+def show(args) -> None:
+    path = args.run / "results.csv"
+    if not path.exists():
+        sys.exit(f"{path} not found")
+    with path.open(newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    print(summarize(rows, title=str(args.run)))
+
+
+# --- Images -------------------------------------------------------------------------------
+
+RECT_COLORS = ["#4e79a7", "#59a14f", "#b07aa1", "#76b7b2", "#edc948", "#9c755f"]
+EXCESS_COLOR = "#e15759"  # 0 covered
+DEFECT_COLOR = "#f28e2b"  # 1 left out
+
+
+def _draw_solution(ax, sample, rects, row) -> None:
+    from matplotlib.colors import to_rgb
+    from matplotlib.patches import Rectangle as Patch
+
+    m = sample.M
+    image = np.ones(m.shape + (3,))
+    image[m] = to_rgb("#dddddd")  # module cells (overwritten below if covered)
+    covered = np.zeros(m.shape, dtype=bool)
+    for i, r in enumerate(rects):
+        block = image[r.slices]
+        block[m[r.slices]] = to_rgb(RECT_COLORS[i % len(RECT_COLORS)])
+        covered[r.slices] = True
+    image[covered & ~m] = to_rgb(EXCESS_COLOR)
+    image[m & ~covered] = to_rgb(DEFECT_COLOR)
+    ax.imshow(image, interpolation="nearest")
+    for i, r in enumerate(rects):
+        ax.add_patch(Patch((r.c1 - 0.5, r.r1 - 0.5), r.width, r.height, fill=False,
+                           edgecolor="black", linewidth=1.2))
+    ax.set_xticks([])
+    ax.set_yticks([])
+    ax.set_title(f"{sample.name}\nk={row['k']} · error {row['total']} ({float(row['relative']):.0%})",
+                 fontsize=7)
+
+
+def _sheet(items, title: str, path: Path, columns: int = 6) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Patch
+
+    n_rows = max(1, -(-len(items) // columns))
+    fig, axes = plt.subplots(n_rows, columns, figsize=(columns * 2.4, n_rows * 2.6 + 0.6),
+                             squeeze=False)
+    for ax in axes.flat:
+        ax.axis("off")
+    for ax, (sample, rects, row) in zip(axes.flat, items):
+        ax.axis("on")
+        _draw_solution(ax, sample, rects, row)
+    fig.suptitle(title, fontsize=11)
+    fig.legend(handles=[Patch(color=RECT_COLORS[0], label="covered module cell"),
+                        Patch(color=EXCESS_COLOR, label="covered empty cell (excess)"),
+                        Patch(color=DEFECT_COLOR, label="module cell left out (defect)")],
+               loc="lower center", ncol=3, fontsize=8, frameon=False)
+    fig.tight_layout(rect=(0, 0.04, 1, 0.97))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=90)
+    plt.close(fig)
+
+
+def _worst(rows: list[dict], n: int) -> list[dict]:
+    """The n samples with the largest relative error."""
+    return sorted(rows, key=lambda r: -float(r["relative"]))[:n]
+
+
+def _best(rows: list[dict], n: int) -> list[dict]:
+    """The n samples with the smallest relative error that is still above 0.
+
+    Samples solved perfectly are left out: they are usually trivial (rectangles).
+    """
+    return sorted((r for r in rows if float(r["total"]) > 0), key=lambda r: float(r["relative"]))[:n]
+
+
+def draw_sheets(rows, samples_by_name, solutions, folder: Path, n: int, seed: int) -> None:
+    """Image sheets in ``folder/all/`` (every sample) and ``folder/<group>/`` (one group).
+
+    Each folder has ``worst_<method>_k<k>.png`` and ``best_<method>_k<k>.png``; ``all/``
+    also has ``random_<method>_k<k>.png``.
+    """
+    try:
+        import matplotlib  # noqa: F401
+    except ImportError:
+        print("(matplotlib not installed: no images; pip install -e '.[experiments]')")
+        return
+    rng = np.random.default_rng(seed)
+    done = [r for r in rows if r["status"] == "ok"]
+    for method, k in sorted({(r["method"], r["k"]) for r in done}):
+        rows_mk = [r for r in done if r["method"] == method and r["k"] == k]
+        picks = [rows_mk[i] for i in rng.choice(len(rows_mk), size=min(n // 2, len(rows_mk)), replace=False)]
+        sheets = [("all", "worst", _worst(rows_mk, n)), ("all", "best", _best(rows_mk, n)),
+                  ("all", "random", picks)]
+        for g in _group_order({_group(r) for r in rows_mk}):
+            members = [r for r in rows_mk if _group(r) == g]
+            sheets += [(g, "worst", _worst(members, n)), (g, "best", _best(members, n))]
+        for subfolder, label, chosen in sheets:
+            if not chosen:
+                continue
+            items = [(samples_by_name[r["name"]], solutions[(r["name"], k, method)], r) for r in chosen]
+            best_note = " (error > 0)" if label == "best" else ""
+            _sheet(items, f"{label}{best_note} · {subfolder} · method={method} · k={k}",
+                   folder / subfolder / f"{label}_{method}_k{k}.png")
+
+
+# --- Command line -------------------------------------------------------------------------
+
+def main(argv=None) -> None:
+    parser = argparse.ArgumentParser(description="Run and evaluate solvers on samples.")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    r = commands.add_parser("run", help="run solvers and evaluate them")
+    r.add_argument("--samples", type=Path, nargs="+", default=[Path("samples/synthetic")],
+                   help="sample folders (default: samples/synthetic)")
+    r.add_argument("--k", type=int, nargs="+", default=[1], help="k values (default: 1)")
+    r.add_argument("--method", nargs="+", default=["auto"], help="methods (default: auto)")
+    r.add_argument("--groups", nargs="+",
+                   help="only these groups: random families realistic reference, or a dataset "
+                        "name such as floorset (default: all)")
+    r.add_argument("--out", type=Path, help="output folder (default: results/<date>_...)")
+    r.add_argument("--images", type=int, default=24,
+                   help="worst samples to draw per method and k (0 = no images; default 24)")
+    r.add_argument("--seed", type=int, default=0, help="seed for the random image sample")
+    r.set_defaults(func=run)
+
+    s = commands.add_parser("show", help="print the summary of a previous run")
+    s.add_argument("run", type=Path, help="run folder (results/...)")
+    s.set_defaults(func=show)
+
+    args = parser.parse_args(argv)
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

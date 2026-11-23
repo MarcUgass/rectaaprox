@@ -1,0 +1,22 @@
+{
+  "name": "cross_7x6_uniform_s3",
+  "source": "synthetic",
+  "shape": "cross",
+  "level": "mini",
+  "N": 7,
+  "C": 6,
+  "weight_mode": "uniform",
+  "seed": 3,
+  "k_zero": 3,
+  "meta": {},
+  "M": [
+    [0, 0, 1, 1, 0, 0],
+    [0, 0, 1, 1, 0, 0],
+    [1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1],
+    [0, 0, 1, 1, 0, 0],
+    [0, 0, 1, 1, 0, 0]
+  ],
+  "A": null
+}

@@ -1,0 +1,21 @@
+{
+  "name": "cut1_6x4_uniform_s6",
+  "source": "synthetic",
+  "shape": "cut1",
+  "level": "mini",
+  "N": 6,
+  "C": 4,
+  "weight_mode": "uniform",
+  "seed": 6,
+  "k_zero": 3,
+  "meta": {},
+  "M": [
+    [0, 0, 1, 1],
+    [0, 1, 1, 1],
+    [0, 1, 1, 1],
+    [0, 1, 1, 1],
+    [1, 1, 1, 1],
+    [1, 1, 1, 1]
+  ],
+  "A": null
+}

@@ -1,0 +1,21 @@
+{
+  "name": "L_6x4_uniform_s1",
+  "source": "synthetic",
+  "shape": "L",
+  "level": "mini",
+  "N": 6,
+  "C": 4,
+  "weight_mode": "uniform",
+  "seed": 1,
+  "k_zero": 2,
+  "meta": {},
+  "M": [
+    [0, 0, 1, 1],
+    [0, 0, 1, 1],
+    [1, 1, 1, 1],
+    [1, 1, 1, 1],
+    [1, 1, 1, 1],
+    [1, 1, 1, 1]
+  ],
+  "A": null
+}

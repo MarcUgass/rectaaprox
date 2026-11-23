@@ -1,0 +1,21 @@
+{
+  "name": "cut3_6x4_uniform_s8",
+  "source": "synthetic",
+  "shape": "cut3",
+  "level": "mini",
+  "N": 6,
+  "C": 4,
+  "weight_mode": "uniform",
+  "seed": 8,
+  "k_zero": 3,
+  "meta": {},
+  "M": [
+    [0, 1, 0, 0],
+    [1, 1, 1, 1],
+    [1, 1, 1, 1],
+    [1, 1, 1, 1],
+    [0, 1, 1, 1],
+    [0, 0, 1, 1]
+  ],
+  "A": null
+}

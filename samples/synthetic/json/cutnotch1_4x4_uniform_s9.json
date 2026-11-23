@@ -1,0 +1,19 @@
+{
+  "name": "cutnotch1_4x4_uniform_s9",
+  "source": "synthetic",
+  "shape": "cutnotch1",
+  "level": "mini",
+  "N": 4,
+  "C": 4,
+  "weight_mode": "uniform",
+  "seed": 9,
+  "k_zero": 2,
+  "meta": {},
+  "M": [
+    [0, 0, 1, 1],
+    [0, 0, 1, 1],
+    [1, 1, 1, 1],
+    [1, 1, 0, 0]
+  ],
+  "A": null
+}

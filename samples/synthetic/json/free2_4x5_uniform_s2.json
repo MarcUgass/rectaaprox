@@ -1,0 +1,19 @@
+{
+  "name": "free2_4x5_uniform_s2",
+  "source": "synthetic",
+  "shape": "free2",
+  "level": "mini",
+  "N": 4,
+  "C": 5,
+  "weight_mode": "uniform",
+  "seed": 2,
+  "k_zero": 2,
+  "meta": {},
+  "M": [
+    [1, 1, 1, 0, 0],
+    [1, 1, 1, 0, 0],
+    [0, 0, 1, 1, 1],
+    [0, 0, 1, 1, 1]
+  ],
+  "A": null
+}

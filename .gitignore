@@ -1,0 +1,20 @@
+# Private: project notes and instructions (not published)
+/docs/
+/CLAUDE.md
+
+# Python environment and caches
+.venv/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+
+# External datasets (downloaded, not ours)
+/data/raw/
+
+# FloorSet samples are rebuilt locally (see samples/floorset/README.md); only the README is kept
+/samples/floorset/*
+!/samples/floorset/README.md
+
+# Benchmark results (regenerated with experiments/benchmark.py)
+#/results//results/
+

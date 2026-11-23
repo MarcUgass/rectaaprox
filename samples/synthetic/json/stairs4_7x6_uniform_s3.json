@@ -1,0 +1,22 @@
+{
+  "name": "stairs4_7x6_uniform_s3",
+  "source": "synthetic",
+  "shape": "stairs4",
+  "level": "mini",
+  "N": 7,
+  "C": 6,
+  "weight_mode": "uniform",
+  "seed": 3,
+  "k_zero": 4,
+  "meta": {},
+  "M": [
+    [1, 1, 1, 1, 1, 1],
+    [0, 1, 1, 1, 1, 1],
+    [0, 0, 0, 1, 1, 1],
+    [0, 0, 0, 1, 1, 1],
+    [0, 0, 0, 1, 1, 1],
+    [0, 0, 0, 1, 1, 1],
+    [0, 0, 0, 0, 0, 1]
+  ],
+  "A": null
+}
