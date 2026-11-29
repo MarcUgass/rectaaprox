@@ -1,0 +1,256 @@
+samples/floorset · k=[1, 2, 3] · ['exact', 'greedy', 'beam', 'beam-plain']
+same as another variant (not run): beam-plain k=1 = beam
+
+=== method=beam · k=1 ===
+mean relative error · group × size level (n)
+group     mini     small     medium     large     
+--------  -------  --------  ---------  ----------
+floorset  0% (62)  1% (940)  8% (3492)  14% (1904)
+Spearman k_zero–error: 0.96  (floorset 0.96)
+
+group              n     rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+-----------------  ----  ----------  -----  ---------------------  -------  ------
+floorset · mini    62    0.0%        0.0%   perfect 62/62          0.3      0.5   
+floorset · small   940   1.5%        40.0%  perfect 880/880        1.0      2.9   
+floorset · medium  3492  8.1%        53.8%  perfect 2205/2205      3.8      18.2  
+floorset · large   1904  13.8%       55.0%  perfect 777/777        15.2     65.7  
+TOTAL              6398  8.7%        55.0%  perfect 3924/3924      6.8      65.7  
+
+group     n     rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+--------  ----  ----------  -----  ---------------------  -------  ------
+k_zero=1  3924  0.0%        0.0%   perfect 3924/3924      4.5      44.3  
+k_zero=2  2212  22.1%       50.0%  —                      9.7      57.8  
+k_zero=3  262   27.4%       55.0%  —                      15.3     65.7  
+
+=== method=exact · k=1 ===
+mean relative error · group × size level (n)
+group     mini     small     medium     large     
+--------  -------  --------  ---------  ----------
+floorset  0% (62)  1% (940)  8% (3492)  14% (1904)
+Spearman k_zero–error: 0.96  (floorset 0.96)
+
+group              n     rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+-----------------  ----  ----------  -----  ---------------------  -------  ------
+floorset · mini    62    0.0%        0.0%   62/62 ✓                0.1      0.1   
+floorset · small   940   1.5%        40.0%  880/880 ✓              0.1      0.5   
+floorset · medium  3492  8.1%        53.8%  2205/2205 ✓            0.2      0.8   
+floorset · large   1904  13.8%       55.0%  777/777 ✓              0.4      1.2   
+TOTAL              6398  8.7%        55.0%  3924/3924 ✓            0.2      1.2   
+
+group     n     rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+--------  ----  ----------  -----  ---------------------  -------  ------
+k_zero=1  3924  0.0%        0.0%   3924/3924 ✓            0.2      1.0   
+k_zero=2  2212  22.1%       50.0%  —                      0.3      1.2   
+k_zero=3  262   27.4%       55.0%  —                      0.4      0.9   
+
+=== method=greedy · k=1 ===
+mean relative error · group × size level (n)
+group     mini     small     medium     large     
+--------  -------  --------  ---------  ----------
+floorset  0% (62)  1% (940)  8% (3492)  14% (1904)
+Spearman k_zero–error: 0.96  (floorset 0.96)
+
+group              n     rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+-----------------  ----  ----------  -----  ---------------------  -------  ------
+floorset · mini    62    0.0%        0.0%   perfect 62/62          0.1      0.2   
+floorset · small   940   1.5%        40.0%  perfect 880/880        0.4      1.1   
+floorset · medium  3492  8.1%        53.8%  perfect 2205/2205      1.1      7.0   
+floorset · large   1904  13.8%       55.0%  perfect 777/777        3.2      10.7  
+TOTAL              6398  8.7%        55.0%  perfect 3924/3924      1.6      10.7  
+
+group     n     rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+--------  ----  ----------  -----  ---------------------  -------  ------
+k_zero=1  3924  0.0%        0.0%   perfect 3924/3924      1.2      8.5   
+k_zero=2  2212  22.1%       50.0%  —                      2.2      10.7  
+k_zero=3  262   27.4%       55.0%  —                      3.1      8.8   
+
+=== method=beam · k=2 ===
+mean relative error · group × size level (n)
+group     mini     small     medium     large    
+--------  -------  --------  ---------  ---------
+floorset  0% (62)  0% (940)  0% (3492)  1% (1904)
+Spearman k_zero–error: 0.40  (floorset 0.40)
+
+group              n     rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+-----------------  ----  ----------  -----  ---------------------  -------  ------
+floorset · mini    62    0.0%        0.0%   perfect 62/62          0.5      0.7   
+floorset · small   940   0.0%        0.0%   perfect 940/940        1.3      3.8   
+floorset · medium  3492  0.2%        23.1%  perfect 3415/3415      4.9      21.9  
+floorset · large   1904  0.8%        20.0%  perfect 1719/1719      20.9     96.0  
+TOTAL              6398  0.3%        23.1%  perfect 6136/6136      9.1      96.0  
+
+group     n     rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+--------  ----  ----------  -----  ---------------------  -------  ------
+k_zero=1  3924  0.0%        0.0%   perfect 3924/3924      5.8      68.0  
+k_zero=2  2212  0.0%        0.0%   perfect 2212/2212      13.5     96.0  
+k_zero=3  262   8.4%        23.1%  —                      21.6     95.5  
+
+=== method=beam-plain · k=2 ===
+mean relative error · group × size level (n)
+group     mini     small     medium     large    
+--------  -------  --------  ---------  ---------
+floorset  0% (62)  0% (940)  1% (3492)  2% (1904)
+Spearman k_zero–error: 0.49  (floorset 0.49)
+
+group              n     rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+-----------------  ----  ----------  -----  ---------------------  -------  ------
+floorset · mini    62    0.0%        0.0%   perfect 62/62          0.5      0.7   
+floorset · small   940   0.0%        5.0%   perfect 935/940        1.2      3.4   
+floorset · medium  3492  0.6%        25.0%  perfect 3236/3415      4.1      17.8  
+floorset · large   1904  1.8%        26.2%  perfect 1541/1719      16.0     77.3  
+TOTAL              6398  0.8%        26.2%  perfect 5774/6136      7.2      77.3  
+
+group     n     rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+--------  ----  ----------  -----  ---------------------  -------  ------
+k_zero=1  3924  0.0%        0.0%   perfect 3924/3924      4.7      45.0  
+k_zero=2  2212  1.3%        25.0%  perfect 1850/2212      10.4     59.2  
+k_zero=3  262   9.6%        26.2%  —                      16.6     77.3  
+
+=== method=exact · k=2 ===
+mean relative error · group × size level (n)
+group     mini     small     medium     large    
+--------  -------  --------  ---------  ---------
+floorset  0% (62)  0% (940)  0% (3492)  1% (1904)
+Spearman k_zero–error: 0.40  (floorset 0.40)
+
+group              n     rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+-----------------  ----  ----------  -----  ---------------------  -------  ------
+floorset · mini    62    0.0%        0.0%   62/62 ✓                0.7      1.1   
+floorset · small   940   0.0%        0.0%   940/940 ✓              1.1      3.4   
+floorset · medium  3492  0.2%        23.1%  3415/3415 ✓            2.0      6.2   
+floorset · large   1904  0.8%        20.0%  1719/1719 ✓            3.2      16.4  
+TOTAL              6398  0.3%        23.1%  6136/6136 ✓            2.2      16.4  
+
+group     n     rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+--------  ----  ----------  -----  ---------------------  -------  ------
+k_zero=1  3924  0.0%        0.0%   3924/3924 ✓            1.7      6.6   
+k_zero=2  2212  0.0%        0.0%   2212/2212 ✓            2.8      16.4  
+k_zero=3  262   8.4%        23.1%  —                      3.6      10.1  
+
+=== method=greedy · k=2 ===
+mean relative error · group × size level (n)
+group     mini     small     medium     large    
+--------  -------  --------  ---------  ---------
+floorset  0% (62)  0% (940)  2% (3492)  3% (1904)
+Spearman k_zero–error: 0.54  (floorset 0.54)
+
+group              n     rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+-----------------  ----  ----------  -----  ---------------------  -------  ------
+floorset · mini    62    0.0%        0.0%   perfect 62/62          0.3      0.4   
+floorset · small   940   0.4%        33.3%  perfect 924/940        0.6      2.0   
+floorset · medium  3492  1.7%        41.2%  perfect 3079/3415      2.1      10.8  
+floorset · large   1904  2.8%        33.3%  perfect 1496/1719      6.4      41.9  
+TOTAL              6398  1.8%        41.2%  perfect 5561/6136      3.1      41.9  
+
+group     n     rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+--------  ----  ----------  -----  ---------------------  -------  ------
+k_zero=1  3924  0.0%        0.0%   perfect 3924/3924      2.2      16.3  
+k_zero=2  2212  4.0%        33.3%  perfect 1637/2212      4.3      41.9  
+k_zero=3  262   11.4%       41.2%  —                      6.2      22.8  
+
+=== method=beam · k=3 ===
+mean relative error · group × size level (n)
+group     mini     small     medium     large    
+--------  -------  --------  ---------  ---------
+floorset  0% (62)  0% (940)  0% (3492)  0% (1904)
+Spearman k_zero–error: 0.18  (floorset 0.18)
+
+group              n     rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+-----------------  ----  ----------  -----  ---------------------  -------  ------
+floorset · mini    62    0.0%        0.0%   perfect 62/62          0.7      1.0   
+floorset · small   940   0.0%        0.0%   perfect 940/940        1.5      4.2   
+floorset · medium  3492  0.0%        10.3%  perfect 3479/3492      5.7      29.4  
+floorset · large   1904  0.1%        20.0%  perfect 1864/1904      24.8     138.5 
+TOTAL              6398  0.0%        20.0%  perfect 6345/6398      10.7     138.5 
+
+group     n     rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+--------  ----  ----------  -----  ---------------------  -------  ------
+k_zero=1  3924  0.0%        0.0%   perfect 3924/3924      6.1      64.4  
+k_zero=2  2212  0.0%        0.0%   perfect 2212/2212      16.9     134.9 
+k_zero=3  262   1.0%        20.0%  perfect 209/262        28.2     138.5 
+
+=== method=beam-plain · k=3 ===
+mean relative error · group × size level (n)
+group     mini     small     medium     large    
+--------  -------  --------  ---------  ---------
+floorset  0% (62)  0% (940)  0% (3492)  1% (1904)
+Spearman k_zero–error: 0.40  (floorset 0.40)
+
+group              n     rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+-----------------  ----  ----------  -----  ---------------------  -------  ------
+floorset · mini    62    0.0%        0.0%   perfect 62/62          0.6      0.8   
+floorset · small   940   0.0%        5.0%   perfect 935/940        1.3      3.5   
+floorset · medium  3492  0.4%        25.0%  perfect 3278/3492      4.2      18.0  
+floorset · large   1904  1.1%        26.2%  perfect 1649/1904      16.1     60.8  
+TOTAL              6398  0.5%        26.2%  perfect 5924/6398      7.3      60.8  
+
+group     n     rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+--------  ----  ----------  -----  ---------------------  -------  ------
+k_zero=1  3924  0.0%        0.0%   perfect 3924/3924      4.8      44.9  
+k_zero=2  2212  1.1%        25.0%  perfect 1882/2212      10.6     60.8  
+k_zero=3  262   3.9%        26.2%  perfect 118/262        16.7     57.7  
+
+=== method=exact · k=3 ===
+mean relative error · group × size level (n)
+group     mini     small     medium     large    
+--------  -------  --------  ---------  ---------
+floorset  0% (62)  0% (940)  0% (3492)  0% (1904)
+Spearman k_zero–error: —  (floorset —)
+
+group              n     rel. error  max   error=0 when k≥k_zero  ms mean  ms max
+-----------------  ----  ----------  ----  ---------------------  -------  ------
+floorset · mini    62    0.0%        0.0%  62/62 ✓                2.8      5.1   
+floorset · small   940   0.0%        0.0%  940/940 ✓              5.4      12.3  
+floorset · medium  3492  0.0%        0.0%  3492/3492 ✓            10.2     56.4  
+floorset · large   1904  0.0%        0.0%  1904/1904 ✓            18.0     105.0 
+TOTAL              6398  0.0%        0.0%  6398/6398 ✓            11.7     105.0 
+
+group     n     rel. error  max   error=0 when k≥k_zero  ms mean  ms max
+--------  ----  ----------  ----  ---------------------  -------  ------
+k_zero=1  3924  0.0%        0.0%  3924/3924 ✓            9.7      63.7  
+k_zero=2  2212  0.0%        0.0%  2212/2212 ✓            14.6     105.0 
+k_zero=3  262   0.0%        0.0%  262/262 ✓              18.1     36.9  
+
+=== method=greedy · k=3 ===
+mean relative error · group × size level (n)
+group     mini     small     medium     large    
+--------  -------  --------  ---------  ---------
+floorset  0% (62)  0% (940)  2% (3492)  2% (1904)
+Spearman k_zero–error: 0.46  (floorset 0.46)
+
+group              n     rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+-----------------  ----  ----------  -----  ---------------------  -------  ------
+floorset · mini    62    0.0%        0.0%   perfect 62/62          0.3      0.3   
+floorset · small   940   0.4%        33.3%  perfect 924/940        0.7      1.8   
+floorset · medium  3492  1.6%        41.2%  perfect 3122/3492      2.4      10.1  
+floorset · large   1904  2.2%        33.3%  perfect 1603/1904      8.1      47.2  
+TOTAL              6398  1.6%        41.2%  perfect 5711/6398      3.8      47.2  
+
+group     n     rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+--------  ----  ----------  -----  ---------------------  -------  ------
+k_zero=1  3924  0.0%        0.0%   perfect 3924/3924      2.3      16.7  
+k_zero=2  2212  3.8%        33.3%  perfect 1670/2212      6.0      47.2  
+k_zero=3  262   6.8%        41.2%  perfect 117/262        8.8      25.3  
+
+=== comparison · k=1 (ties: 6398) ===
+method  rel. error  ms mean  wins
+------  ----------  -------  ----
+beam    8.7%        6.8      0   
+exact   8.7%        0.2      0   
+greedy  8.7%        1.6      0   
+
+=== comparison · k=2 (ties: 6398) ===
+method      rel. error  ms mean  wins
+----------  ----------  -------  ----
+beam        0.3%        9.1      0   
+beam-plain  0.8%        7.2      0   
+exact       0.3%        2.2      0   
+greedy      1.8%        3.1      0   
+
+=== comparison · k=3 (ties: 6352) ===
+method      rel. error  ms mean  wins
+----------  ----------  -------  ----
+beam        0.0%        10.7     0   
+beam-plain  0.5%        7.3      0   
+exact       0.0%        11.7     46  
+greedy      1.6%        3.8      0   

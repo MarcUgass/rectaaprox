@@ -1,0 +1,51 @@
+{
+  "date": "2026-11-29_18-14-43",
+  "command": "benchmark.py run --samples samples/synthetic --k 1 2 3 --method exact greedy beam beam-plain",
+  "code_version": {
+    "commit": "59414ca",
+    "uncommitted_changes": true
+  },
+  "variants": {
+    "exact": {
+      "method": "exact",
+      "k1_algorithm": "kadane"
+    },
+    "greedy": {
+      "method": "greedy"
+    },
+    "beam": {
+      "method": "beam",
+      "beam_width": 10,
+      "candidates_mode": "bands",
+      "candidates": 200,
+      "score": "optimistic"
+    },
+    "beam-plain": {
+      "method": "beam",
+      "beam_width": 10,
+      "candidates_mode": "bands",
+      "candidates": 200,
+      "score": "gain"
+    }
+  },
+  "same_as": {
+    "beam-plain": {
+      "k=1": "beam"
+    }
+  },
+  "samples": [
+    "samples/synthetic"
+  ],
+  "groups": null,
+  "k": [
+    1,
+    2,
+    3
+  ],
+  "environment": {
+    "python": "3.14.4",
+    "numpy": "2.5.5",
+    "system": "Linux x86_64",
+    "cpus": 12
+  }
+}

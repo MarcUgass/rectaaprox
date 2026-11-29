@@ -77,3 +77,12 @@ def test_paint_outside_matrix_raises():
     m = np.zeros((3, 3), dtype=int)
     with pytest.raises(ValueError):
         Rectangle(1, 4, 0, 1).paint(m)
+
+
+def test_transposed():
+    import numpy as np
+    r = Rectangle(1, 3, 0, 5)
+    assert r.transposed() == Rectangle(0, 5, 1, 3)
+    assert r.transposed().transposed() == r
+    m = np.arange(30).reshape(5, 6)
+    assert (m[r.slices].T == m.T[r.transposed().slices]).all()

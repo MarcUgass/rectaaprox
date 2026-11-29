@@ -1,0 +1,107 @@
+# Beam search (`method="beam"`)
+
+A heuristic for any `k`: build the solution one rectangle at a time, keeping only the
+`beam_width` best partial solutions at each step.
+
+```
+beam = [ empty solution ]
+repeat k times:
+    for every solution in the beam:
+        for every candidate that does not overlap it:
+            new solution = solution + candidate          (gains add up: no overlap)
+    beam = the beam_width best new solutions               ← pruning
+return the best solution seen at any step (ties: fewer rectangles)
+```
+
+With `beam_width=1` and `score="gain"` it is a greedy search; a wider beam keeps alternatives open, so a
+first choice that looks good but blocks a better pair can still be avoided.
+
+Small example with `beam_width = 2` (made-up gains; A overlaps B and C):
+
+```
+step 1:  {A}=19  {B}=15  {C}=7  {D}=4    → beam = {A}, {B}
+step 2:  {A,D}=23  {B,C}=22  {B,D}=19     → beam = {A,D}, {B,C}     best so far: {A,D}
+```
+
+## Candidates: the best rectangle of every band
+
+The beam only combines rectangles from a **pool of candidates**, so the choice of pool
+decides how good it can be. The pool is the **best rectangle of every band of rows and of
+every band of columns** (about N²/2 + C²/2 candidates: 71 in a 9 × 9 matrix, ~2,500 in
+50 × 50). Each one is the best of a different area, so the pool is varied and contains the
+pieces of good multi-rectangle solutions; for instance, "the best rectangle of rows 1–4" and
+"the best rectangle of rows 5–7" are exactly the two pieces of the optimal pair of the
+staircase.
+
+```
+band rows 1–4 → ┌─────────┐
+                │    A    │
+                └─────────┘
+band rows 5–7 → ┌───┐            different areas → pieces that fit together
+                │ B │
+                └───┘
+```
+
+The natural alternative, **the N rectangles with the largest gain**, was tried and
+discarded: they are almost always near-copies of the same big rectangle (one row less, one
+column more…), all overlapping each other, while the small pieces a good solution needs are
+far down the ranking (in the staircase sample, a piece of the optimal pair ranks 406th of
+2,025). With the 200 best rectangles the mean error was 23.3 % (k = 2) and 22.2 % (k = 3).
+
+## Score: `"optimistic"` (default) vs `"gain"`
+
+The beam also needs a **score** to decide which partial solutions to keep.
+
+**`"gain"`** — the gain the partial solution already has (the plain beam search). Simple, but it judges a partial
+solution by what it is, not by what it can become. In a Z made of two bars, the 10 best
+candidates are near-copies of the big rectangle covering both bars; the bottom bar alone
+ranks 20th, so with `beam_width=10` it is pruned at step 1 and the perfect pair is lost.
+A wider beam does not fix it in general: the bigger the matrix, the more near-copies
+(in a 47 × 36 Z the needed piece ranks 330th).
+
+**`"optimistic"`** — the gain it already has **plus the gain of the best candidate it can
+still take** (one step of lookahead, following the same rules as the beam: no overlap, and
+only candidates after the last one, so each set is built once).
+
+```
+            gain   + best candidate it can still take   = optimistic score
+{big}        78    +   8 (the right end of the top bar)  =  86
+{bottom}     66    +  36 (the top bar)                  = 102   ← now kept
+```
+
+- **k = 2:** it **always finds the optimum** (the same error as `method="exact"`). The
+  optimal pair is always in the pool, because each piece is the best rectangle of its side
+  of a straight cut, and therefore of its band. The optimistic score of its first piece is
+  the best possible score, so that piece is never pruned.
+- **k ≥ 3:** it only looks one rectangle ahead, so it is still a heuristic, but a much
+  better one (see the results below).
+- It costs a bit more time: for every new partial solution it searches the candidates
+  that still fit (one numpy operation per expanded solution).
+
+## Options
+
+| Option | Default | Meaning |
+|---|---|---|
+| `beam_width` | 10 | partial solutions kept at each step |
+| `score` | `"optimistic"` | how partial solutions are ranked: `"optimistic"` or `"gain"` |
+
+```python
+solve(M, 3, method="beam")                                  # defaults
+solve(M, 3, method="beam", beam_width=20)
+solve(M, 3, method="beam", score="gain")                     # plain beam search
+```
+
+## Results (synthetic samples, `results/Synthetic/`)
+
+| k | beam (`optimistic`) | beam `gain` | greedy | exact |
+|---|---|---|---|---|
+| 2 | 12.7 % · 19 ms (= exact) | 14.2 % · 14 ms | 16.1 % · 5 ms | 12.7 % · 3 ms |
+| 3 | 7.3 % · 23 ms | 9.7 % · 14 ms | 12.5 % · 7 ms | **6.7 %** · 14 ms |
+
+(mean relative error · mean time per sample). Perfect covers found when the shape allows
+them (`k ≥ k_zero`): k = 3 → exact 188/188, beam 175/188, beam `gain` 139/188, greedy 102/188.
+
+For k ≤ 3 the exact solver is better and, on matrices above ~1,000 cells, also faster (on
+small matrices beam is faster). Beam is the method to use for **k ≥ 4**, where no exact
+solver exists: it works for any `k`, but does not guarantee the optimum (a needed piece may
+still be pruned in an intermediate step).

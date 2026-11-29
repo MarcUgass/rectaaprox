@@ -7,25 +7,42 @@ Usage (from the project root):
     # only some groups of shapes (random = free/kzero, families, realistic = cut/cutnotch)
     .venv/bin/python experiments/benchmark.py run --samples samples/synthetic --k 1 \\
         --groups families realistic
-    # several sources, k values and methods at once (compared side by side)
+    # several sources, k values and variants at once (compared side by side)
     .venv/bin/python experiments/benchmark.py run --samples samples/synthetic samples/floorset \\
-        --k 1 2 3 --method auto exact
+        --k 1 2 3 --method exact greedy beam beam-plain
+    # a variant with one-off options after a colon
+    .venv/bin/python experiments/benchmark.py run --k 2 --method beam beam:beam_width=50
     # show the summary of a previous run again (no recomputation)
     .venv/bin/python experiments/benchmark.py show results/<run-folder>
 
+``--method`` takes the names of ``experiments/variants.py`` (each one = a method of
+``solve`` with all its options written out) or a method of ``solve`` (``auto``, ``exact``...).
+If, for some k, a variant would compute exactly the same as an earlier one (they only differ
+in options the method ignores for that k, see ``OPTIONS_USED`` in ``variants.py``), it is
+not run: the summary says so ("same as another variant") and ``results.csv`` keeps a row
+with ``status = "same as <variant>"`` and no result.
+
 Each run writes to ``results/<date>_<time>_<methods>_k<ks>/`` (or ``--out``):
+- ``run.json``: what was run (command, code version, every option of every variant,
+  samples, k, Python/numpy versions), so an old run can always be interpreted;
 - ``results.csv``: one row per sample x k x method (error, excess, defect, relative
   error, time, rectangles found...);
 - ``summary.txt``: the summary printed in the terminal;
 - ``png/<folder>/worst_<method>_k<k>.png`` and ``best_<method>_k<k>.png``: solutions drawn
   on top of the samples (the worst ones, and the best ones with error > 0), where
   ``<folder>`` is ``all`` (every sample) or a group of shapes (random, families,
-  realistic, reference, floorset...); ``all/`` also has ``random_<method>_k<k>.png``.
+  realistic, reference, floorset...); ``all/`` also has ``random_<method>_k<k>.png``;
+- ``charts/k<k>.png``: the method comparison of ``plots.py`` (error vs time, time and error
+  vs matrix size, error per group), one figure per k.
 """
 
 import argparse
 import csv
+import json
+import os
+import platform
 import re
+import subprocess
 import sys
 import time
 from collections import defaultdict
@@ -36,7 +53,11 @@ from statistics import mean
 import numpy as np
 
 from rectapprox import Rectangle, evaluate, solve
+from rectapprox.solve import default_method
 from samplegen.io import load_samples
+
+sys.path.insert(0, str(Path(__file__).parent))  # variants.py and plots.py live next to this file
+from variants import full_options, parse_spec, resolve, same_as  # noqa: E402
 
 COLUMNS = [
     "source", "name", "shape", "group", "level", "N", "C", "k_zero", "k", "method", "status",
@@ -95,17 +116,30 @@ def decode_rects(text: str) -> list[Rectangle]:
     return rects
 
 
-def run_one(sample, k: int, method: str) -> tuple[dict, list[Rectangle]]:
-    """Solve one sample and evaluate the solution."""
-    row = {
+
+
+def safe_name(spec: str) -> str:
+    """Method label usable in file and folder names."""
+    return re.sub(r"[^A-Za-z0-9_.-]+", "-", spec).strip("-")
+
+
+def base_row(sample, k: int, method: str) -> dict:
+    """The columns that describe the sample, k and method (no result yet)."""
+    return {
         "source": sample.source, "name": sample.name, "shape": sample.shape,
         "group": group_of(sample.source, sample.shape), "level": sample.level, "N": sample.n_rows, "C": sample.n_cols,
         "k_zero": sample.k_zero, "k": k, "method": method,
         "must_be_zero": k >= sample.k_zero,
     }
+
+
+def run_one(sample, k: int, method: str) -> tuple[dict, list[Rectangle]]:
+    """Solve one sample and evaluate the solution."""
+    row = base_row(sample, k, method)
     start = time.perf_counter()
     try:
-        rects = solve(sample.M, k, weights=sample.A, method=method)
+        name, options = resolve(method)
+        rects = solve(sample.M, k, weights=sample.A, method=name, **options)
     except NotImplementedError:
         row.update(status="not implemented", ok="")
         return row, []
@@ -133,9 +167,19 @@ def run(args) -> None:
             sys.exit(f"No samples in groups {args.groups}")
     ks = sorted(set(args.k))
     methods = list(dict.fromkeys(args.method))
+    for method in methods:
+        try:
+            resolve(method)
+        except ValueError as error:
+            sys.exit(str(error))
     stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    out = args.out or Path("results") / f"{stamp}_{'-'.join(methods)}_k{''.join(map(str, ks))}"
+    labels = "_".join(safe_name(m) for m in methods)
+    out = args.out or Path("results") / f"{stamp}_{labels}_k{''.join(map(str, ks))}"
     out.mkdir(parents=True, exist_ok=True)
+    same = same_as(methods, ks)  # variants that would compute the same as an earlier one
+    info = run_info(args, methods, ks, stamp, same)
+    (out / "run.json").write_text(json.dumps(info, indent=2, ensure_ascii=False) + "\n",
+                                  encoding="utf-8")
 
     rows, solutions = [], {}
     total_jobs = len(samples) * len(ks) * len(methods)
@@ -143,6 +187,11 @@ def run(args) -> None:
     for sample in samples:
         for k in ks:
             for method in methods:
+                if (method, k) in same:  # not run: a row that says which variant it equals
+                    rows.append({**base_row(sample, k, method),
+                                 "status": f"same as {same[(method, k)]}", "ok": ""})
+                    done += 1
+                    continue
                 row, rects = run_one(sample, k, method)
                 rows.append(row)
                 solutions[(sample.name, k, method)] = rects
@@ -165,7 +214,59 @@ def run(args) -> None:
     if args.images > 0:
         by_name = {s.name: s for s in samples}
         draw_sheets(rows, by_name, solutions, out / "png", args.images, args.seed)
+    if args.charts:
+        draw_charts(out)
     print(f"\nresults → {out}")
+
+
+def code_version() -> dict:
+    """Git commit of the code and whether the library or experiments had uncommitted changes."""
+    root = Path(__file__).parent.parent
+    def git(*cmd):
+        return subprocess.run(["git", *cmd], cwd=root, capture_output=True, text=True,
+                              timeout=10, check=True).stdout.strip()
+    try:
+        commit = git("rev-parse", "--short", "HEAD")
+        changed = bool(git("status", "--porcelain", "--", "src", "experiments"))
+    except (OSError, subprocess.SubprocessError):
+        return {"commit": None, "uncommitted_changes": None}
+    return {"commit": commit, "uncommitted_changes": changed}
+
+
+def run_info(args, methods: list[str], ks: list[int], stamp: str, same: dict | None = None) -> dict:
+    """Contents of run.json: everything needed to know what a run measured."""
+    variants = {}
+    for spec in methods:
+        name, options = resolve(spec)
+        if name == "auto":  # the method it uses depends on k
+            variants[spec] = {f"k={k}": full_options(name, options, k) for k in ks}
+        else:
+            variants[spec] = full_options(name, options)
+    return {
+        "date": stamp,
+        "command": "benchmark.py " + " ".join(getattr(args, "argv", None) or sys.argv[1:]),
+        "code_version": code_version(),
+        "variants": variants,
+        # variants not run for some k because they compute exactly the same as another one
+        "same_as": {spec: {f"k={k}": other for (s, k), other in (same or {}).items() if s == spec}
+                    for spec in dict.fromkeys(s for s, _ in (same or {}))},
+        "samples": [str(p) for p in args.samples],
+        "groups": args.groups,
+        "k": ks,
+        "environment": {"python": platform.python_version(), "numpy": np.__version__,
+                        "system": f"{platform.system()} {platform.machine()}",
+                        "cpus": os.cpu_count()},
+    }
+
+
+def draw_charts(out: Path) -> None:
+    """charts/k<k>.png with plots.py (needs matplotlib and pandas)."""
+    try:
+        import plots
+    except ImportError:
+        print("(pandas/matplotlib not installed: no charts; pip install -e '.[experiments]')")
+        return
+    plots.save_charts(plots.load_runs(out), out / "charts")
 
 
 # --- Summary ------------------------------------------------------------------------------
@@ -192,26 +293,57 @@ def _table(header: list[str], lines: list[list[str]]) -> str:
     return "\n".join([fmt(header), fmt(["-" * w for w in widths])] + [fmt(l) for l in lines])
 
 
+def is_exact(method: str, k: int) -> bool:
+    """True if the method guarantees the optimum for this k ('exact', or 'auto' using it)."""
+    try:
+        name, _ = resolve(method)
+    except ValueError:  # a name from an old run that is no longer a variant
+        name, _ = parse_spec(method)
+    if name == "auto":
+        try:
+            name = default_method(int(k))
+        except NotImplementedError:
+            return False
+    return name == "exact"
+
+
 def _stats_line(label: str, group: list[dict]) -> list[str]:
+    """Summary of a group of rows of the same method and k.
+
+    For samples with k >= k_zero a perfect cover exists. Exact methods must find it, so a
+    miss is a bug (red FAIL). Heuristics may miss it; for them it is a quality figure
+    ("perfect 81/88"), shown without colour.
+    """
     rel = [float(r["relative"]) for r in group]
     times = [float(r["time_ms"]) for r in group]
     checked = [r for r in group if str(r["must_be_zero"]) == "True"]
-    fails = [r for r in checked if str(r["ok"]) != "True"]
-    check = "—" if not checked else (
-        _color(f"{len(checked)}/{len(checked)} ✓", "32") if not fails
-        else _color(f"{len(fails)} FAIL / {len(checked)}", "31;1"))
+    perfect = [r for r in checked if str(r["ok"]) == "True"]
+    exact = is_exact(group[0]["method"], group[0]["k"])
+    if not checked:
+        check = "—"
+    elif exact:
+        check = (_color(f"{len(checked)}/{len(checked)} ✓", "32") if len(perfect) == len(checked)
+                 else _color(f"{len(checked) - len(perfect)} FAIL / {len(checked)}", "31;1"))
+    else:
+        check = f"perfect {len(perfect)}/{len(checked)}"
     return [label, str(len(group)), f"{mean(rel):.1%}", f"{max(rel):.1%}", check,
             f"{mean(times):.1f}", f"{max(times):.1f}"]
 
 
 def summarize(rows: list[dict], title: str = "") -> str:
     header = ["group", "n", "rel. error", "max", "error=0 when k≥k_zero", "ms mean", "ms max"]
+    # exact methods: must reach error 0 (FAIL = bug); heuristics: how often they do
     out = [title] if title else []
     skipped = [r for r in rows if r["status"] == "not implemented"]
     if skipped:
         combos = sorted({(r["method"], int(r["k"])) for r in skipped})
         out.append(_color("not implemented (skipped): "
                           + ", ".join(f"{m} k={k}" for m, k in combos), "33"))
+    same = sorted({(r["method"], int(r["k"]), r["status"][len("same as "):]) for r in rows
+                   if str(r["status"]).startswith("same as ")}, key=lambda c: (c[1], c[0]))
+    if same:
+        out.append(_color("same as another variant (not run): "
+                          + ", ".join(f"{m} k={k} = {other}" for m, k, other in same), "33"))
     done = [r for r in rows if r["status"] == "ok"]
     combos = sorted({(r["method"], int(r["k"])) for r in done}, key=lambda c: (c[1], c[0]))
     for method, k in combos:
@@ -311,6 +443,16 @@ def show(args) -> None:
         sys.exit(f"{path} not found")
     with path.open(newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
+    info = args.run / "run.json"
+    if info.exists():
+        data = json.loads(info.read_text(encoding="utf-8"))
+        version = data.get("code_version", {})
+        print(f"code: {version.get('commit')}"
+              + (" + uncommitted changes" if version.get("uncommitted_changes") else ""))
+        for spec, options in data.get("variants", {}).items():
+            print(f"  {spec}: {options}")
+    else:
+        print("(no run.json: run made before variants existed; 'beam' there = score gain)")
     print(summarize(rows, title=str(args.run)))
 
 
@@ -410,7 +552,7 @@ def draw_sheets(rows, samples_by_name, solutions, folder: Path, n: int, seed: in
             items = [(samples_by_name[r["name"]], solutions[(r["name"], k, method)], r) for r in chosen]
             best_note = " (error > 0)" if label == "best" else ""
             _sheet(items, f"{label}{best_note} · {subfolder} · method={method} · k={k}",
-                   folder / subfolder / f"{label}_{method}_k{k}.png")
+                   folder / subfolder / f"{label}_{safe_name(method)}_k{k}.png")
 
 
 # --- Command line -------------------------------------------------------------------------
@@ -423,7 +565,9 @@ def main(argv=None) -> None:
     r.add_argument("--samples", type=Path, nargs="+", default=[Path("samples/synthetic")],
                    help="sample folders (default: samples/synthetic)")
     r.add_argument("--k", type=int, nargs="+", default=[1], help="k values (default: 1)")
-    r.add_argument("--method", nargs="+", default=["auto"], help="methods (default: auto)")
+    r.add_argument("--method", nargs="+", default=["auto"],
+                   help="variants of experiments/variants.py or methods of solve (default: "
+                        "auto); options after a colon, e.g. beam:beam_width=20")
     r.add_argument("--groups", nargs="+",
                    help="only these groups: random families realistic reference, or a dataset "
                         "name such as floorset (default: all)")
@@ -431,6 +575,8 @@ def main(argv=None) -> None:
     r.add_argument("--images", type=int, default=24,
                    help="worst samples to draw per method and k (0 = no images; default 24)")
     r.add_argument("--seed", type=int, default=0, help="seed for the random image sample")
+    r.add_argument("--no-charts", dest="charts", action="store_false",
+                   help="do not draw charts/k<k>.png")
     r.set_defaults(func=run)
 
     s = commands.add_parser("show", help="print the summary of a previous run")
@@ -438,6 +584,7 @@ def main(argv=None) -> None:
     s.set_defaults(func=show)
 
     args = parser.parse_args(argv)
+    args.argv = list(argv) if argv is not None else sys.argv[1:]
     args.func(args)
 
 

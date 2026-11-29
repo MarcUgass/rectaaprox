@@ -4,35 +4,53 @@ Checks the input and calls the chosen algorithm. Algorithms live in
 ``rectapprox.solvers``. Available methods (see ``METHODS``):
 
 - ``"auto"``: the best available method for ``k`` (default);
-- ``"exact"``: exact solution (only k = 1 for now).
+- ``"exact"``: exact solution (k = 1, 2 and 3; option ``k1_algorithm`` =
+  "kadane" (default) | "brute" chooses how k = 1 is solved, both exact);
+- ``"greedy"``: greedy peeling for any k (best rectangle, forbid its cells, repeat);
+- ``"beam"``: beam search heuristic for any k (options: ``beam_width``, ``score`` =
+  "optimistic" | "gain").
 """
 
 import numpy as np
 
 from rectapprox.rectangle import Rectangle
-from rectapprox.solvers.exact_k1 import exact_k1
+from rectapprox.solvers.beam import beam_search
+from rectapprox.solvers.exact import exact_k1, exact_k2, exact_k3, kadane_k1
+from rectapprox.solvers.greedy import greedy_peel
 
 
-def _exact(m, k, weights):
+K1_ALGORITHMS = ("brute", "kadane")
+
+
+def _exact(m, k, weights, k1_algorithm: str = "kadane"):
+    """Exact solvers. ``k1_algorithm``: how k = 1 is solved (both exact; unused for k >= 2)."""
+    if k1_algorithm not in K1_ALGORITHMS:
+        raise ValueError(f"k1_algorithm must be one of {K1_ALGORITHMS}, got {k1_algorithm!r}")
     if k == 1:
-        return exact_k1(m, weights)
+        return exact_k1(m, weights) if k1_algorithm == "brute" else kadane_k1(m, weights)
+    if k == 2:
+        return exact_k2(m, weights)
+    if k == 3:
+        return exact_k3(m, weights)
     raise NotImplementedError(f"method 'exact' is not implemented for k = {k} yet")
 
 
-# name -> function(matrix, k, weights) returning a list of rectangles
+# name -> function(matrix, k, weights, **options) returning a list of rectangles
 METHODS = {
     "exact": _exact,
+    "greedy": greedy_peel,
+    "beam": beam_search,
 }
 
 
 def default_method(k: int) -> str:
     """Method used by ``method="auto"`` for a given ``k``."""
-    if k == 1:
+    if k in (1, 2, 3):
         return "exact"
     raise NotImplementedError(f"No method is available for k = {k} yet")
 
 
-def solve(matrix, k: int, weights=None, method: str = "auto") -> list[Rectangle]:
+def solve(matrix, k: int, weights=None, method: str = "auto", **options) -> list[Rectangle]:
     """Approximate the 1s of ``matrix`` with at most ``k`` disjoint rectangles.
 
     ``matrix``: 2D array-like of 0/1 (or booleans), rows from top to bottom.
@@ -40,6 +58,8 @@ def solve(matrix, k: int, weights=None, method: str = "auto") -> list[Rectangle]
     ``weights``: optional cost of each cell (same shape, all > 0); None = all 1.
     ``method``: algorithm to use, ``"auto"`` (best available for ``k``) or a name
     in ``METHODS``.
+    ``options``: extra settings of the chosen method, e.g.
+    ``solve(M, 3, method="beam", beam_width=20)``.
 
     Returns a list of :class:`Rectangle` (Python-style bounds, so ``M[r.slices]``
     is the part covered by ``r``), minimizing the error measured by ``evaluate``.
@@ -56,4 +76,4 @@ def solve(matrix, k: int, weights=None, method: str = "auto") -> list[Rectangle]
     if name not in METHODS:
         raise ValueError(f"Unknown method {method!r}; available: 'auto', "
                          + ", ".join(repr(n) for n in METHODS))
-    return METHODS[name](m, int(k), weights)
+    return METHODS[name](m, int(k), weights, **options)

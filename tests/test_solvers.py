@@ -7,7 +7,7 @@ import pytest
 
 from rectapprox import Rectangle as R
 from rectapprox import evaluate, solve
-from rectapprox.solvers import exact_k1
+from rectapprox.solvers import exact_k1, kadane_k1
 from samplegen.io import load_samples
 from samplegen.reference import reference_stairs
 
@@ -57,7 +57,7 @@ def test_error_zero_exactly_for_rectangular_samples():
 
 
 def test_solve_k1_uses_the_exact_solver():
-    assert solve(M, 1) == exact_k1(M)
+    assert solve(M, 1) == kadane_k1(M)  # default for k = 1: Kadane
 
 
 def test_solve_accepts_lists_and_booleans():
@@ -75,17 +75,54 @@ def test_solve_rejects_matrix_without_ones():
         solve(np.zeros((3, 3)), 1)
 
 
-def test_solve_k2_not_implemented_yet():
+def test_not_implemented_yet():
     with pytest.raises(NotImplementedError):
-        solve(M, 2)
+        solve(M, 4)  # "auto": no method for k = 4 yet
     with pytest.raises(NotImplementedError):
-        solve(M, 2, method="exact")
+        solve(M, 4, method="exact")  # exact only up to k = 3
 
 
 def test_solve_methods():
-    assert solve(M, 1, method="auto") == solve(M, 1, method="exact") == exact_k1(M)
+    assert solve(M, 1, method="auto") == solve(M, 1, method="exact") == kadane_k1(M)
 
 
 def test_solve_rejects_unknown_method():
     with pytest.raises(ValueError, match="Unknown method"):
         solve(M, 1, method="magic")
+
+
+# --- Kadane (2D maximum subarray) for k = 1 ----------------------------------------------
+
+def test_kadane_matches_brute_force():
+    """Same gain as the brute force (the rectangle may differ on ties)."""
+    from rectapprox.solvers import kadane_k1
+    rng = np.random.default_rng(1)
+    for _ in range(300):
+        m = rng.random((rng.integers(1, 9), rng.integers(1, 9))) < 0.55
+        if not m.any():
+            continue
+        weights = rng.uniform(0.5, 3, m.shape) if rng.random() < 0.5 else None
+        brute, kadane = exact_k1(m, weights), kadane_k1(m, weights)
+        assert len(brute) == len(kadane)
+        assert evaluate(m, kadane, weights).total == pytest.approx(evaluate(m, brute, weights).total)
+
+
+def test_kadane_on_reference_and_samples():
+    from rectapprox.solvers import kadane_k1
+    from samplegen.io import load_samples
+    assert evaluate(M, kadane_k1(M)).total == 6
+    for s in load_samples("samples/synthetic", level="small"):
+        assert evaluate(s.M, kadane_k1(s.M)).total == evaluate(s.M, exact_k1(s.M)).total, s.name
+
+
+def test_kadane_through_solve():
+    from rectapprox.solvers import kadane_k1
+    assert solve(M, 1, method="exact", k1_algorithm="kadane") == kadane_k1(M)
+    assert solve(M, 1, method="exact", k1_algorithm="brute") == exact_k1(M)
+    with pytest.raises(ValueError):
+        solve(M, 1, method="exact", k1_algorithm="fast")
+
+
+def test_auto_uses_exact_for_k3():
+    from rectapprox.solvers import exact_k3
+    assert solve(M, 3) == exact_k3(M)

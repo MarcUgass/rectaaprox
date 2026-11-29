@@ -51,6 +51,10 @@ class Rectangle:
         """Row and column slices, to use as ``M[rect.slices]``."""
         return slice(self.r1, self.r2), slice(self.c1, self.c2)
 
+    def transposed(self) -> "Rectangle":
+        """The same rectangle in the transposed matrix (rows and columns swapped)."""
+        return Rectangle(self.c1, self.c2, self.r1, self.r2)
+
     def overlaps(self, other: "Rectangle") -> bool:
         """True if both rectangles share at least one cell."""
         return (

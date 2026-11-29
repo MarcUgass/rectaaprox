@@ -30,10 +30,34 @@ total weight of the misclassified cells.
 
 | Feature | Status |
 |---|---|
-| `solve` with k = 1 (exact) | ✅ available |
-| `solve` with k = 2 (exact) | in progress |
-| `solve` with k ≥ 3 (heuristic) | planned |
+| `solve` with k = 1, 2, 3: exact (optimal) solvers, used by default | ✅ available |
+| `solve` with any k: heuristics `method="greedy"` and `method="beam"` | ✅ available |
 | Error evaluation, shape checks | ✅ available |
+| Default method for k ≥ 4, choosing k automatically, non-uniform weights in the test instances | planned |
+
+### Results
+
+Mean relative error · mean time per instance (`results/Synthetic/` and
+`results/FloorSet-Prime/`):
+
+Synthetic instances (604):
+
+| k | exact (default) | beam | greedy |
+|---|---|---|---|
+| 1 | 26.6 % · 0.4 ms | 26.6 % · 14 ms | 26.6 % · 3 ms |
+| 2 | 12.7 % · 3 ms | 12.7 % · 19 ms | 16.1 % · 5 ms |
+| 3 | 6.7 % · 14 ms | 7.3 % · 23 ms | 12.5 % · 7 ms |
+
+FloorSet-Prime blocks (6,398):
+
+| k | exact (default) | beam | greedy |
+|---|---|---|---|
+| 1 | 8.8 % · 0.2 ms | 8.8 % · 7 ms | 8.8 % · 2 ms |
+| 2 | 0.3 % · 2 ms | 0.3 % · 9 ms | 1.9 % · 3 ms |
+| 3 | 0 % · 12 ms | 0.04 % · 11 ms | 1.6 % · 4 ms |
+
+Every FloorSet-Prime block can be covered exactly by at most 3 rectangles, so the exact
+solver reaches error 0 with k = 3; the synthetic instances are much harder.
 
 ## Installation
 
@@ -89,7 +113,8 @@ for r in rects:
 | `matrix` | 2D array-like of 0/1 or booleans (lists or numpy). Row 0 is the top row. `1` = module cell, `0` = anything else. It may have a margin of 0s around the module. |
 | `k` | Maximum number of rectangles (integer ≥ 1). |
 | `weights` | Optional, same shape as the matrix, all values > 0: the cost of each cell. `None` = every cell weighs 1. |
-| `method` | Algorithm: `"auto"` (default: the best available for `k`) or a specific one, e.g. `"exact"`. |
+| `method` | Algorithm: `"auto"` (default: the best available for `k`), `"exact"` (k = 1, 2, 3), `"greedy"` or `"beam"` (any k). See [`src/rectapprox/solvers/`](src/rectapprox/solvers/README.md). |
+| `**options` | Settings of the chosen method, e.g. `solve(M, 3, method="beam", beam_width=20)`. |
 
 The algorithms are designed for a module that is a single piece without holes (a simple
 rectilinear polygon), which can be checked with `is_simple_module(matrix)`.
@@ -149,27 +174,38 @@ minimum number of rectangles that cover it exactly, i.e. how hard it is. See
 ### Evaluating algorithms
 
 `experiments/benchmark.py` runs one or several methods and values of `k` on sets of test
-instances and reports the error and running time:
+instances and reports the error and running time. Methods are given by the names of
+**variants** defined in `experiments/variants.py`: each name is a method of `solve` with all
+its options written out (`exact`, `exact-brute`, `greedy`, `beam`, `beam-plain`), so its
+meaning never changes. To try a modification of an algorithm, add it as a new option value
+in the solver and a new line in `variants.py`, then compare the variants side by side.
+When two variants would compute exactly the same for some `k` (for instance, an option that
+only matters for `k = 1`), only the first one is run and the summary says so.
 
 ```bash
 .venv/bin/python experiments/benchmark.py run --samples samples/synthetic --k 1
-.venv/bin/python experiments/benchmark.py run --samples samples/synthetic --k 1 2 3 --method auto exact
+.venv/bin/python experiments/benchmark.py run --samples samples/synthetic --k 1 2 3 --method exact greedy beam beam-plain
+.venv/bin/python experiments/benchmark.py run --k 2 --method beam beam:beam_width=50   # one-off option
 .venv/bin/python experiments/benchmark.py run --samples samples/synthetic --k 1 --groups families realistic
 .venv/bin/python experiments/benchmark.py show results/<run-folder>
 ```
 
-Each run writes `results/<date>_<methods>_k<ks>/` with `results.csv` (one row per instance,
+Each run writes `results/<date>_<methods>_k<ks>/` with `run.json` (what was run: command,
+code version, every option of every variant), `results.csv` (one row per instance,
 `k` and method), `summary.txt` (mean error per group of shapes and size level, Spearman correlation between
 `k_zero` and the error, summary per size level and shape family, including a check
 that the error is 0 whenever `k ≥ k_zero`, and a side-by-side comparison of methods) and
 images in `png/all/` and `png/<group>/` (worst solutions, best ones with error > 0, and
-some random ones). `experiments/explore_results.ipynb`
-loads a `results.csv` for further analysis (tables and plots).
+some random ones) and `charts/k<k>.png` (method comparison: error vs time, time and error
+vs matrix size, error per group of instances). `experiments/compare_methods.ipynb` shows the
+same comparison for one or several runs, one section per `k`, plus more detail (misses,
+group × size table, error against `k_zero`). `results/Synthetic/` and
+`results/FloorSet-Prime/` are the reference runs.
 
 ```
 src/rectapprox/   the library (only depends on numpy)
 src/samplegen/    test-instance generation and converters (not needed to use the library)
 tests/            automated tests
-experiments/      benchmark, results notebook, visualisation
+experiments/      benchmark, variants, charts, notebooks, visualisation
 samples/          test instances, one folder per source
 ```

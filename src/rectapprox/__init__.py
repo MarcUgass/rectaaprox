@@ -1,6 +1,6 @@
 """rectapprox: approximate a rectilinear module with at most k disjoint rectangles.
 
-Public API: ``solve`` (k = 1 for now), ``Rectangle``, ``evaluate`` (error of a solution),
+Public API: ``solve`` (k = 1 and 2 for now), ``Rectangle``, ``evaluate`` (error of a solution),
 ``SummedAreaTable`` (score any rectangle in constant time) and shape checks.
 
 This package must only depend on numpy and must never import from ``samplegen``,
