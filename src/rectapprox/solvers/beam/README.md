@@ -52,6 +52,16 @@ far down the ranking (in the staircase sample, a piece of the optimal pair ranks
 
 The beam also needs a **score** to decide which partial solutions to keep.
 
+In the benchmark and its charts (variants in `experiments/variants.py`) the two scores
+appear under these names:
+
+| Variant name | `score` | Ranks a partial solution by |
+|---|---|---|
+| `beam` | `"optimistic"` (default) | its gain + the best candidate it can still take |
+| `beam-plain` | `"gain"` | its gain only (the plain beam search) |
+
+Both use the same candidates, `beam_width=10` and `compress=True`; only the score differs.
+
 **`"gain"`** — the gain the partial solution already has (the plain beam search). Simple, but it judges a partial
 solution by what it is, not by what it can become. In a Z made of two bars, the 10 best
 candidates are near-copies of the big rectangle covering both bars; the bottom bar alone
@@ -84,24 +94,29 @@ only candidates after the last one, so each set is built once).
 |---|---|---|
 | `beam_width` | 10 | partial solutions kept at each step |
 | `score` | `"optimistic"` | how partial solutions are ranked: `"optimistic"` or `"gain"` |
+| `compress` | `True` | run on the matrix with identical consecutive rows and columns merged (`rectapprox/compress.py`): fewer and more varied candidates, so faster and usually better. With k = 3 on the synthetic samples: 25.7 → 4.3 ms, 7.31 % → 7.05 % (better in 57 samples, worse in 4) |
 
 ```python
 solve(M, 3, method="beam")                                  # defaults
 solve(M, 3, method="beam", beam_width=20)
 solve(M, 3, method="beam", score="gain")                     # plain beam search
+solve(M, 3, method="beam", compress=False)                   # on the original matrix
 ```
 
-## Results (synthetic samples, `results/Synthetic/`)
+## Results (synthetic samples)
 
-| k | beam (`optimistic`) | beam `gain` | greedy | exact |
-|---|---|---|---|---|
-| 2 | 12.7 % · 19 ms (= exact) | 14.2 % · 14 ms | 16.1 % · 5 ms | 12.7 % · 3 ms |
-| 3 | 7.3 % · 23 ms | 9.7 % · 14 ms | 12.5 % · 7 ms | **6.7 %** · 14 ms |
+All methods on the compressed matrix (the default):
+
+| k | beam | greedy | exact |
+|---|---|---|---|
+| 2 | 12.7 % · 3.6 ms (= exact) | 16.1 % · 1.3 ms | 12.7 % · 1.6 ms |
+| 3 | 7.05 % · 4.6 ms | 12.5 % · 1.9 ms | **6.7 %** · 6.0 ms |
 
 (mean relative error · mean time per sample). Perfect covers found when the shape allows
-them (`k ≥ k_zero`): k = 3 → exact 188/188, beam 175/188, beam `gain` 139/188, greedy 102/188.
+them (`k ≥ k_zero`), k = 3: exact 188/188, beam 184/188, greedy 102/188. On the original
+(uncompressed) matrix beam got 7.31 % in 25.7 ms. With `score="gain"` (`beam-plain`) the
+error is 8.1 % on the compressed matrix (9.7 % on the original one).
 
-For k ≤ 3 the exact solver is better and, on matrices above ~1,000 cells, also faster (on
-small matrices beam is faster). Beam is the method to use for **k ≥ 4**, where no exact
-solver exists: it works for any `k`, but does not guarantee the optimum (a needed piece may
-still be pruned in an intermediate step).
+For k ≤ 3 the exact solver gives the optimum, so beam can only tie with it. Beam is the
+method to use for **k ≥ 4**, where no exact solver exists: it works for any `k`, but does
+not guarantee the optimum (a needed piece may still be pruned in an intermediate step).

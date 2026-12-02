@@ -11,6 +11,7 @@ not always part of the best set (it may block a better pair).
 
 import numpy as np
 
+from rectapprox.compress import solve_compressed
 from rectapprox.error import prepare_weights
 from rectapprox.rectangle import Rectangle
 
@@ -32,8 +33,16 @@ def _best_rectangle(gain: np.ndarray):
     return best_rect
 
 
-def greedy_peel(matrix, k: int, weights=None) -> list[Rectangle]:
-    """At most ``k`` disjoint rectangles chosen one after another (best first)."""
+def greedy_peel(matrix, k: int, weights=None, compress: bool = True) -> list[Rectangle]:
+    """At most ``k`` disjoint rectangles chosen one after another (best first).
+
+    ``compress`` (default True): run on the matrix with identical consecutive rows and
+    columns merged (``rectapprox.compress``). Same result, faster: each step is an exact
+    best-rectangle search, and forbidding a rectangle made of whole groups keeps the rows
+    of each group identical.
+    """
+    if compress:
+        return solve_compressed(greedy_peel, matrix, k, weights, compress=False)
     m = np.asarray(matrix, dtype=bool)
     a = prepare_weights(m, weights)
     gain = np.where(m, a, -a)

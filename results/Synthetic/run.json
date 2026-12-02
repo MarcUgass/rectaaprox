@@ -1,36 +1,45 @@
 {
-  "date": "2026-11-29_18-14-43",
-  "command": "benchmark.py run --samples samples/synthetic --k 1 2 3 --method exact greedy beam beam-plain",
+  "date": "2026-11-30_12-58-29",
+  "command": "benchmark.py run --samples samples/synthetic --k 1 2 3 --method exact greedy beam beam-plain exact-brute",
   "code_version": {
-    "commit": "59414ca",
+    "commit": "1c175bf",
     "uncommitted_changes": true
   },
   "variants": {
     "exact": {
       "method": "exact",
-      "k1_algorithm": "kadane"
+      "k1_algorithm": "kadane",
+      "compress": true
     },
     "greedy": {
-      "method": "greedy"
+      "method": "greedy",
+      "compress": true
     },
     "beam": {
       "method": "beam",
       "beam_width": 10,
-      "candidates_mode": "bands",
-      "candidates": 200,
-      "score": "optimistic"
+      "score": "optimistic",
+      "compress": true
     },
     "beam-plain": {
       "method": "beam",
       "beam_width": 10,
-      "candidates_mode": "bands",
-      "candidates": 200,
-      "score": "gain"
+      "score": "gain",
+      "compress": true
+    },
+    "exact-brute": {
+      "method": "exact",
+      "k1_algorithm": "brute",
+      "compress": true
     }
   },
   "same_as": {
     "beam-plain": {
       "k=1": "beam"
+    },
+    "exact-brute": {
+      "k=2": "exact",
+      "k=3": "exact"
     }
   },
   "samples": [

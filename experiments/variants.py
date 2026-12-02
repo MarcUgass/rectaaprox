@@ -25,16 +25,20 @@ from rectapprox.solve import METHODS, default_method
 # name: (method of solve, options). Every option is written, so that a change of a
 # default in the library never changes what a name means (a test checks it).
 VARIANTS = {
-    # exact solvers; k = 1 with Kadane's method (since 2026-11-27; before, "exact" meant the
-    # brute force: see the run.json of older runs)
-    "exact": ("exact", {"k1_algorithm": "kadane"}),
-    "greedy": ("greedy", {}),
+    # exact solvers, as solve uses them by default: k = 1 with Kadane's method and the
+    # matrix compressed first. ("exact" meant the brute force for k = 1 before 2026-11-27
+    # and no compression before 2026-11-30: see the run.json of older runs.)
+    "exact": ("exact", {"k1_algorithm": "kadane", "compress": True}),
+    # All the variants run on the compressed matrix (identical consecutive rows and columns
+    # merged), as solve does by default since 2026-11-30 (before: see the run.json of
+    # older runs). compress=False is still available as a one-off option.
+    "greedy": ("greedy", {"compress": True}),
     # beam: best rectangle of every band + optimistic score (exact for k = 2)
-    "beam": ("beam", {"score": "optimistic", "beam_width": 10}),
+    "beam": ("beam", {"score": "optimistic", "beam_width": 10, "compress": True}),
     # beam that only ranks partial solutions by their current gain (no lookahead)
-    "beam-plain": ("beam", {"score": "gain", "beam_width": 10}),
+    "beam-plain": ("beam", {"score": "gain", "beam_width": 10, "compress": True}),
     # exact, with k = 1 solved by brute force (the reference, ~200x slower than Kadane)
-    "exact-brute": ("exact", {"k1_algorithm": "brute"}),
+    "exact-brute": ("exact", {"k1_algorithm": "brute", "compress": True}),
 }
 
 
@@ -93,11 +97,12 @@ def full_options(method: str, options: dict, k: int | None = None) -> dict:
 # A method that is not here is assumed to use all its options (nothing is skipped).
 OPTIONS_USED = {
     # k1_algorithm only chooses how k = 1 is solved; k = 2 has a single algorithm
-    "exact": lambda k, options: ["k1_algorithm"] if k == 1 else [],
-    "greedy": lambda k, options: [],
+    "exact": lambda k, options: (["k1_algorithm"] if k == 1 else []) + ["compress"],
+    "greedy": lambda k, options: ["compress"],
     # with k = 1 the beam just takes the best candidate: no pruning (beam_width) and
     # nothing to look ahead to (score)
-    "beam": lambda k, options: ["beam_width", "score"] if k >= 2 else [],
+    # (compress counts for every k: on ties it may pick another rectangle)
+    "beam": lambda k, options: (["beam_width", "score"] if k >= 2 else []) + ["compress"],
 }
 
 

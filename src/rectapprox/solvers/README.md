@@ -9,14 +9,14 @@ Each folder is one **method** of `solve(matrix, k, weights=None, method="auto")`
 | `"beam"` | [`beam/`](beam/README.md) | any | k = 2: yes · k ≥ 3: no | Add one rectangle at a time keeping the best partial solutions (ranked by their gain + the best rectangle they can still take); candidates = best rectangle of every band |
 | `"auto"` | — | 1, 2, 3 | — | Picks the best available method for `k` (today: `exact`) |
 
-Mean relative error and mean time per sample on the synthetic samples
-(`results/Synthetic/`):
+Mean relative error and mean time per sample on the synthetic samples (all on the
+compressed matrix, the default):
 
 | k | exact | beam | greedy |
 |---|---|---|---|
-| 1 | 26.6 % · 0.4 ms | 26.6 % · 14 ms | 26.6 % · 3 ms |
-| 2 | 12.7 % · 3 ms | 12.7 % · 19 ms | 16.1 % · 5 ms |
-| 3 | **6.7 %** · 14 ms | 7.3 % · 23 ms | 12.5 % · 7 ms |
+| 1 | 26.6 % · 0.3 ms | 26.6 % · 2.6 ms | 26.6 % · 0.8 ms |
+| 2 | 12.7 % · 1.6 ms | 12.7 % · 3.6 ms | 16.1 % · 1.3 ms |
+| 3 | **6.7 %** · 6.0 ms | 7.05 % · 4.6 ms | 12.5 % · 1.9 ms |
 
 For k ≤ 3 the exact solver is the reference to beat (optimal, and usually the fastest).
 
@@ -32,6 +32,13 @@ All solvers use the same tools from the library:
   operations, whatever its size. It is built once per matrix and queried millions of times.
 - **`evaluate`** (`rectapprox/error.py`): the independent "judge" used in the tests to
   check the solutions.
+- **`compress`** (`rectapprox/compress.py`): optional preprocessing that merges identical
+  consecutive rows and columns (each merged cell weighs as much as the cells it stands
+  for), so a solver works on a smaller matrix; `expand` stretches its rectangles back. The
+  optimum does not change (see the proof in the module). Every method has the option
+  `compress`, on by default: `exact` and `greedy` give the same result, faster; `beam`
+  is faster and usually better (fewer near-copies among its candidates). `solve_compressed(solver, M, k)` wraps
+  any solver this way. For now it only merges without weights or with all weights equal.
 
 ## Adding a new method
 
@@ -50,3 +57,50 @@ All solvers use the same tools from the library:
 A **modification of an existing method** does not need a new folder: add it as a new value
 of one of its options (the old behaviour stays available), give it a name in
 `experiments/variants.py`, compare, and delete whichever loses.
+
+## History of improvements
+
+How the methods got better, step by step. Every row was measured with
+`experiments/benchmark.py` on the 604 synthetic samples (mean relative error · mean time
+per sample), all on the same computer; times from different runs vary by about ±10 %.
+
+### k = 1 (always optimal: only the time changes)
+
+| Step | Idea | Time |
+|---|---|---|
+| 1. Brute force | try every rectangle (N²·C²), each scored in O(1) with the summed-area table | ~80 ms |
+| 2. Kadane's method | for every pair of rows, one pass over the columns with a running minimum (N²·C) | 0.4 ms (×200) |
+| 3. Transpose if C < N | the cost N²·C is smaller with the short side as rows | ×1.2 on elongated matrices |
+| 4. Compression | merge identical consecutive rows and columns before solving | **0.3 ms** |
+
+### k = 2 (always optimal)
+
+| Step | Idea | Time |
+|---|---|---|
+| 1. Guillotine cut + "notebooks" | two disjoint rectangles are always split by a straight line; the best rectangle on each side of every cut, noted in one pass and read with a running maximum | 24.8 ms |
+| 2. Kadane's trick in the notebooks | one pass over the columns per band of rows instead of every pair of columns | 3.3 ms (×7.5) |
+| 3. Transpose if C < N | as for k = 1 | ×1.2 (×1.5 on FloorSet-Prime) |
+| 4. Compression | as for k = 1 | **1.6 ms** |
+
+### k = 3
+
+| Step | Idea | Error | Time |
+|---|---|---|---|
+| 1. Heuristics only | beam search (below) | 7.3 % | 25 ms |
+| 2. Exact solver | three disjoint rectangles are always split by a straight cut: a first cut, one rectangle on one side and the best pair on the other, from tables of corners, strips and half-planes (N²·C + N·C²) | **6.7 % (optimal)** | 15 ms |
+| 3. Compression | as for k = 1 | 6.7 % | **6.0 ms** |
+
+### Heuristics (any k), with k = 3
+
+| Step | Idea | Error | Time |
+|---|---|---|---|
+| greedy | best rectangle, forbid its cells, repeat | 12.5 % | 8 ms |
+| greedy + compression | same result (each step is an exact search that keeps the groups of rows) | 12.5 % | **1.9 ms** |
+| beam, candidates = the 200 best rectangles | they are near-copies of the same rectangle and cannot be combined | 22.2 % | ~22 ms |
+| beam, candidates = best rectangle of every band | varied candidates: the pieces of good solutions are in the pool | 9.7 % | 15 ms |
+| + optimistic score | rank partial solutions by what they have + the best candidate they can still take (exact for k = 2) | 7.3 % | 25 ms |
+| + compression | fewer and more varied candidates | **7.05 %** | **4.6 ms** |
+
+On FloorSet-Prime, whose shapes have many repeated rows and columns, compression made the
+exact k = 3 solver 20× faster (18.6 → 0.9 ms) and beam 30× faster (11.7 → 0.4 ms).
+

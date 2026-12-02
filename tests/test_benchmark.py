@@ -90,7 +90,7 @@ def test_run_and_show(tmp_path):
 
     info = json.loads((out / "run.json").read_text())
     assert info["k"] == [1, 4]
-    assert info["variants"]["auto"]["k=1"] == {"method": "exact", "k1_algorithm": "kadane"}
+    assert info["variants"]["auto"]["k=1"] == {"method": "exact", "k1_algorithm": "kadane", "compress": True}
     assert "commit" in info["code_version"]
     assert (out / "charts" / "k1.png").exists()  # k=3 has no solved rows: no chart
 
@@ -154,7 +154,7 @@ def test_full_options_adds_the_defaults():
     variants = load_variants()
     full = variants.full_options("beam", {"beam_width": 3})
     assert full["beam_width"] == 3 and full["score"] == "optimistic"
-    assert variants.full_options("auto", {}, k=2) == {"method": "exact", "k1_algorithm": "kadane"}
+    assert variants.full_options("auto", {}, k=2) == {"method": "exact", "k1_algorithm": "kadane", "compress": True}
 
 
 def test_run_with_variants_and_charts(tmp_path):

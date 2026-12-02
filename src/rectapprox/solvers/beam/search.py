@@ -21,6 +21,7 @@ It works for any k but, for k >= 3, does not guarantee the optimum. With
 
 import numpy as np
 
+from rectapprox.compress import solve_compressed
 from rectapprox.rectangle import Rectangle
 from rectapprox.sat import SummedAreaTable
 
@@ -67,13 +68,19 @@ def _disjoint_matrix(pool: np.ndarray) -> np.ndarray:
 
 
 def beam_search(matrix, k: int, weights=None, beam_width: int = 10,
-                score: str = "optimistic") -> list[Rectangle]:
+                score: str = "optimistic", compress: bool = True) -> list[Rectangle]:
     """Best set of at most ``k`` disjoint rectangles found by beam search.
 
     ``score="optimistic"`` (default) ranks the partial solutions by their gain plus the
     best candidate they can still take (exact for k = 2, one step of lookahead for
-    k >= 3); ``score="gain"`` ranks them by their gain only.
+    k >= 3); ``score="gain"`` ranks them by their gain only. ``compress`` (default True):
+    run on the matrix with identical consecutive rows and columns merged
+    (``rectapprox.compress``): fewer and more varied candidates, so faster and usually
+    better; ``compress=False`` searches the original matrix.
     """
+    if compress:
+        return solve_compressed(beam_search, matrix, k, weights, beam_width=beam_width,
+                                score=score, compress=False)
     if score not in SCORES:
         raise ValueError(f"score must be one of {SCORES}, got {score!r}")
     if beam_width < 1:

@@ -241,8 +241,8 @@ best STARTING at c1       4   2  −2   ·      highest after − band[c1]   = m
 
 The best rectangle of the band is the largest "best starting" value (4, columns 0–1).
 All the bands that start at the same row are processed together with numpy. Cost: N²·C
-instead of N²·C² (on the synthetic samples, 3.9 ms per sample on average instead of
-25 ms, with exactly the same rectangles).
+instead of N²·C² (on the synthetic samples, 3.3 ms per sample on average instead of
+24.8 ms, with exactly the same rectangles).
 
 To see these steps on any matrix: `python experiments/trace_k2.py --matrix "110,110,000,000,011"`
 (the two rectangles found there do not touch the cut line at all: the running maximum
@@ -324,6 +324,43 @@ A piece with gain ≤ 0 is left out, so solutions with 1 or 2 rectangles are con
 Cost: N²·C + N·C², the same order as k = 2 (on the synthetic samples about 28 ms per large
 sample on average, 3 ms for the smallest ones; slower than k = 2 because of the Python loops
 over the cuts).
+
+---
+
+## Option `compress` (default `True`): a smaller matrix, the same optimum
+
+`solve(M, k)` (or `method="exact"`) first merges **identical consecutive rows**,
+then identical consecutive columns (`rectapprox/compress.py`), solves the smaller matrix
+with weights (each cell weighs as many original cells as it stands for) and stretches the
+rectangles back:
+
+```
+original (8 × 7)        compressed (3 × 3)       weights
+. . # # # # #           .  #  #                  4  2  8     ← rows 0–1 (2 rows)
+. . # # # # #     →     #  #  #                  6  3 12     ← rows 2–4 (3 rows)
+# # # # # # #           #  #  .                  6  3 12     ← rows 5–7 (3 rows)
+# # # # # # #
+# # # # # # #           columns:  0–1   2   3–6
+# # # . . . .                     (2)  (1)  (4)
+# # # . . . .
+# # # . . . .
+```
+
+**Why the optimum is the same.** Suppose some rectangles have an edge on the line between
+two identical rows. Moving all the edges on that line one row up changes the total gain by
+some amount `+D`; moving them one row down changes it by `−D` (up to a positive factor),
+because both rows contribute exactly the same gains. One of the two moves does not lose
+gain, and it creates no overlap: the rectangles that cross the line keep their columns,
+and a rectangle one row high may disappear (which leaves at most k rectangles). Repeating
+this, some optimal solution never cuts between identical rows, and that solution also
+exists in the compressed matrix. The same holds for columns.
+
+For now it only merges rows and columns when there are no weights or all weights are
+equal; with different weights the matrix is solved as it is. `compress=False` solves the
+original matrix (same optimum, slower). On the synthetic samples compression makes the
+exact solvers about 3× faster (k = 3: 17.7 → 6.0 ms on average, measured in the same run), and 12× on FloorSet-Prime,
+whose shapes have many repeated rows and columns; its time then depends on how many
+**different** rows and columns the shape has, not on the size of the matrix.
 
 ---
 

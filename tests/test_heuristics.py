@@ -82,7 +82,9 @@ def test_optimistic_score_keeps_the_piece_the_plain_beam_prunes():
     m = _z_shape()
     # the 10 best candidates are near-copies of the big rectangle covering both bars,
     # so ranking by the current gain prunes the bottom bar at step 1
-    assert evaluate(m, beam_search(m, 2, score="gain")).total > 0
+    assert evaluate(m, beam_search(m, 2, score="gain", compress=False)).total > 0
+    # (on the compressed matrix, 2 x 3, there are no near-copies and it finds the pair)
+    assert evaluate(m, beam_search(m, 2, score="gain")).total == 0
     # adding the best candidate it can still take, {bottom bar} is worth 66 + 36: kept
     assert evaluate(m, beam_search(m, 2, score="optimistic")).total == 0
     assert beam_search(m, 2) == beam_search(m, 2, score="optimistic")  # the default

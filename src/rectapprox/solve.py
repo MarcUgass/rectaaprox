@@ -5,14 +5,18 @@ Checks the input and calls the chosen algorithm. Algorithms live in
 
 - ``"auto"``: the best available method for ``k`` (default);
 - ``"exact"``: exact solution (k = 1, 2 and 3; option ``k1_algorithm`` =
-  "kadane" (default) | "brute" chooses how k = 1 is solved, both exact);
-- ``"greedy"``: greedy peeling for any k (best rectangle, forbid its cells, repeat);
+  "kadane" (default) | "brute" chooses how k = 1 is solved, both exact; option
+  ``compress`` (default True) first merges identical consecutive rows and columns, see
+  ``rectapprox.compress``: same optimum, smaller matrix);
+- ``"greedy"``: greedy peeling for any k (best rectangle, forbid its cells, repeat;
+  option ``compress``, default True);
 - ``"beam"``: beam search heuristic for any k (options: ``beam_width``, ``score`` =
-  "optimistic" | "gain").
+  "optimistic" | "gain", ``compress`` default True).
 """
 
 import numpy as np
 
+from rectapprox.compress import solve_compressed
 from rectapprox.rectangle import Rectangle
 from rectapprox.solvers.beam import beam_search
 from rectapprox.solvers.exact import exact_k1, exact_k2, exact_k3, kadane_k1
@@ -22,10 +26,17 @@ from rectapprox.solvers.greedy import greedy_peel
 K1_ALGORITHMS = ("brute", "kadane")
 
 
-def _exact(m, k, weights, k1_algorithm: str = "kadane"):
-    """Exact solvers. ``k1_algorithm``: how k = 1 is solved (both exact; unused for k >= 2)."""
+def _exact(m, k, weights, k1_algorithm: str = "kadane", compress: bool = True):
+    """Exact solvers.
+
+    ``k1_algorithm``: how k = 1 is solved (both exact; unused for k >= 2).
+    ``compress`` (default True): solve the matrix with identical consecutive rows and
+    columns merged (same optimum; for now only without weights or with all weights equal).
+    """
     if k1_algorithm not in K1_ALGORITHMS:
         raise ValueError(f"k1_algorithm must be one of {K1_ALGORITHMS}, got {k1_algorithm!r}")
+    if compress:
+        return solve_compressed(_exact, m, k, weights, k1_algorithm=k1_algorithm, compress=False)
     if k == 1:
         return exact_k1(m, weights) if k1_algorithm == "brute" else kadane_k1(m, weights)
     if k == 2:

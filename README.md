@@ -37,27 +37,40 @@ total weight of the misclassified cells.
 
 ### Results
 
-Mean relative error · mean time per instance (`results/Synthetic/` and
-`results/FloorSet-Prime/`):
+Mean relative error · mean time per instance, every method on the compressed matrix
+(the default; runs `results/Synthetic/` and `results/FloorSet-Prime/`):
 
 Synthetic instances (604):
 
 | k | exact (default) | beam | greedy |
 |---|---|---|---|
-| 1 | 26.6 % · 0.4 ms | 26.6 % · 14 ms | 26.6 % · 3 ms |
-| 2 | 12.7 % · 3 ms | 12.7 % · 19 ms | 16.1 % · 5 ms |
-| 3 | 6.7 % · 14 ms | 7.3 % · 23 ms | 12.5 % · 7 ms |
+| 1 | 26.6 % · 0.3 ms | 26.6 % · 2.6 ms | 26.6 % · 0.8 ms |
+| 2 | 12.7 % · 1.6 ms | 12.7 % · 3.6 ms | 16.1 % · 1.3 ms |
+| 3 | 6.7 % · 6.0 ms | 7.05 % · 4.6 ms | 12.5 % · 1.9 ms |
 
 FloorSet-Prime blocks (6,398):
 
 | k | exact (default) | beam | greedy |
 |---|---|---|---|
-| 1 | 8.8 % · 0.2 ms | 8.8 % · 7 ms | 8.8 % · 2 ms |
-| 2 | 0.3 % · 2 ms | 0.3 % · 9 ms | 1.9 % · 3 ms |
-| 3 | 0 % · 12 ms | 0.04 % · 11 ms | 1.6 % · 4 ms |
+| 1 | 8.8 % · 0.1 ms | 8.8 % · 0.2 ms | 8.8 % · 0.2 ms |
+| 2 | 0.3 % · 0.4 ms | 0.3 % · 0.3 ms | 1.9 % · 0.2 ms |
+| 3 | 0 % · 0.9 ms | 0 % · 0.4 ms | 1.6 % · 0.3 ms |
 
 Every FloorSet-Prime block can be covered exactly by at most 3 rectangles, so the exact
 solver reaches error 0 with k = 3; the synthetic instances are much harder.
+
+How it got here (synthetic instances, k = 3; details for every k in
+[`src/rectapprox/solvers/README.md`](src/rectapprox/solvers/README.md#history-of-improvements)):
+
+| Step | Best error | Time |
+|---|---|---|
+| greedy (baseline) | 12.5 % | 8 ms |
+| beam search, varied candidates + optimistic score | 7.3 % | 25 ms |
+| exact solver (two levels of guillotine cuts) | 6.7 % (optimal) | 15 ms |
+| + compression of identical rows and columns | 6.7 % (optimal) | **6 ms** |
+
+For k = 1 the time went from ~80 ms (brute force) to 0.3 ms (Kadane's method + compression),
+and for k = 2 from 24.8 ms to 1.6 ms.
 
 ## Installation
 
@@ -151,6 +164,9 @@ It raises an error if the rectangles overlap or do not fit in the matrix.
   covered minus empty weight covered) in constant time; the building block of the solvers.
 - Shape checks: `is_connected`, `has_holes`, `is_simple_module`, `touches_all_borders`,
   `bounding_box`.
+- `rectapprox.compress.compress(matrix, weights=None)`: merges identical consecutive rows
+  and columns (same optimum, smaller matrix). Every method has the option `compress`
+  (on by default in all of them).
 
 ## Test instances
 
@@ -177,7 +193,10 @@ minimum number of rectangles that cover it exactly, i.e. how hard it is. See
 instances and reports the error and running time. Methods are given by the names of
 **variants** defined in `experiments/variants.py`: each name is a method of `solve` with all
 its options written out (`exact`, `exact-brute`, `greedy`, `beam`, `beam-plain`), so its
-meaning never changes. To try a modification of an algorithm, add it as a new option value
+meaning never changes. `beam` and `beam-plain` only differ in how the beam ranks partial
+solutions: `beam` uses `score="optimistic"` (the default: gain + the best candidate it can
+still take) and `beam-plain` uses `score="gain"` (gain only); see
+[`src/rectapprox/solvers/beam/README.md`](src/rectapprox/solvers/beam/README.md#score-optimistic-default-vs-gain). To try a modification of an algorithm, add it as a new option value
 in the solver and a new line in `variants.py`, then compare the variants side by side.
 When two variants would compute exactly the same for some `k` (for instance, an option that
 only matters for `k = 1`), only the first one is run and the summary says so.
@@ -200,7 +219,8 @@ some random ones) and `charts/k<k>.png` (method comparison: error vs time, time 
 vs matrix size, error per group of instances). `experiments/compare_methods.ipynb` shows the
 same comparison for one or several runs, one section per `k`, plus more detail (misses,
 group × size table, error against `k_zero`). `results/Synthetic/` and
-`results/FloorSet-Prime/` are the reference runs.
+`results/FloorSet-Prime/` are the reference runs (every method on the compressed
+matrix); the runs of the first version (without compression) are in the commit history.
 
 ```
 src/rectapprox/   the library (only depends on numpy)

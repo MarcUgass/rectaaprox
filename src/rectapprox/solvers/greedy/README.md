@@ -24,6 +24,11 @@ k = 1:  best rectangle          k = 2:  forbid it, best of what is left
 . # . . . . . . .               . B b . . . . . .      (optimum for k = 2: 3)
 ```
 
+Option `compress` (default `True`) runs it on the matrix with identical consecutive rows
+and columns merged (`rectapprox/compress.py`): the **same result**, 4–15× faster. Each step
+is an exact best-rectangle search, and forbidding a rectangle made of whole groups keeps
+the rows of each group identical, so the compression stays exact at every step.
+
 ## Strengths and limits
 
 - ✅ Very simple, easy to follow, and fast (it only solves k = 1 a few times).
@@ -44,10 +49,10 @@ instead of one, which avoids most of these traps.
 
 | k | greedy | beam | exact |
 |---|---|---|---|
-| 2 | 16.1 % · 5 ms | 12.7 % · 19 ms | 12.7 % · 3 ms |
-| 3 | 12.5 % · 7 ms | 7.3 % · 23 ms | 6.7 % · 14 ms |
+| 2 | 16.1 % · 1.3 ms | 12.7 % · 3.6 ms | 12.7 % · 1.6 ms |
+| 3 | 12.5 % · 1.9 ms | 7.05 % · 4.6 ms | 6.7 % · 6.0 ms |
 
-(mean relative error · mean time per sample, `results/Synthetic/`). Greedy is the
-simplest method and a useful baseline, but for k ≤ 3 the exact solver is better and not
-slower. Possible improvements (moving edges, re-placing one rectangle at a time, starting
+(mean relative error · mean time per sample, all on the compressed matrix). Greedy is the
+simplest method and the fastest, a useful baseline, but for k ≤ 3 the exact solver gives
+the optimum in a few ms. Possible improvements (moving edges, re-placing one rectangle at a time, starting
 from the exact pair) are being considered.
