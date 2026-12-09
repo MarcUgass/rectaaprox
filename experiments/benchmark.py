@@ -9,7 +9,7 @@ Usage (from the project root):
         --groups families realistic
     # several sources, k values and variants at once (compared side by side)
     .venv/bin/python experiments/benchmark.py run --samples samples/synthetic samples/floorset \\
-        --k 1 2 3 --method exact greedy beam beam-plain
+        --k 1 2 3 --method exact beam beam-plain
     # a variant with one-off options after a colon
     .venv/bin/python experiments/benchmark.py run --k 2 --method beam beam:beam_width=50
     # show the summary of a previous run again (no recomputation)
@@ -28,12 +28,30 @@ Each run writes to ``results/<date>_<time>_<methods>_k<ks>/`` (or ``--out``):
 - ``results.csv``: one row per sample x k x method (error, excess, defect, relative
   error, time, rectangles found...);
 - ``summary.txt``: the summary printed in the terminal;
+- ``progress.txt``: rewritten before every job while the run goes on (jobs done, elapsed
+  time, a rough estimate of the time left, and the sample / k / method being solved), so a
+  long run can be followed from another terminal: ``cat results/<run-folder>/progress.txt``;
+  at the end it says "finished";
 - ``png/<folder>/worst_<method>_k<k>.png`` and ``best_<method>_k<k>.png``: solutions drawn
   on top of the samples (the worst ones, and the best ones with error > 0), where
   ``<folder>`` is ``all`` (every sample) or a group of shapes (random, families,
   realistic, reference, floorset...); ``all/`` also has ``random_<method>_k<k>.png``;
 - ``charts/k<k>.png``: the method comparison of ``plots.py`` (error vs time, time and error
   vs matrix size, error per group), one figure per k.
+
+MILP variants (``milp-highs``, ``milp-scip``...) also fill ``solver_status`` ("optimal" when the
+optimum is proven, "time_limit", "no_solution"), ``error_bound`` (no solution has less error)
+and ``n_variables``. A model over ``max_variables`` is not solved: its row has
+``status = "too large"`` and no result. A MILP that ran out of time before finding any
+solution ("no_solution") has no result either: the summary lists it apart and leaves it out
+of every table (it does not count as a 100 % error). When a MILP variant runs together with
+other methods, the summary adds a table "vs the optimum": for every method, how far it is
+from the optimum on the samples where the MILP proved it.
+
+When several methods ran for the same k, the comparison table and the charts use only the
+samples that **every** method solved (and say how many were left out), so that the means
+are taken over the same samples: a method that skips the hardest samples would otherwise
+look better than it is.
 """
 
 import argparse
@@ -54,6 +72,7 @@ import numpy as np
 
 from rectapprox import Rectangle, evaluate, solve
 from rectapprox.solve import default_method
+from rectapprox.solvers.milp import milp_result
 from samplegen.io import load_samples
 
 sys.path.insert(0, str(Path(__file__).parent))  # variants.py and plots.py live next to this file
@@ -62,7 +81,7 @@ from variants import full_options, parse_spec, resolve, same_as  # noqa: E402
 COLUMNS = [
     "source", "name", "shape", "group", "level", "N", "C", "k_zero", "k", "method", "status",
     "total", "excess", "defect", "relative", "module_weight", "time_ms", "n_rects",
-    "rects", "must_be_zero", "ok",
+    "rects", "must_be_zero", "ok", "solver_status", "error_bound", "n_variables",
 ]
 LEVEL_ORDER = ["mini", "small", "medium", "large"]
 
@@ -137,9 +156,18 @@ def run_one(sample, k: int, method: str) -> tuple[dict, list[Rectangle]]:
     """Solve one sample and evaluate the solution."""
     row = base_row(sample, k, method)
     start = time.perf_counter()
+    name, options = resolve(method)
     try:
-        name, options = resolve(method)
-        rects = solve(sample.M, k, weights=sample.A, method=name, **options)
+        if name == "milp":  # the detailed result: proven optimum or not, bound, size
+            result = milp_result(sample.M, k, sample.A, **options)
+            row.update(solver_status=result.status, n_variables=result.n_variables)
+            if result.status == "too_large":
+                row.update(status="too large", ok="")
+                return row, []
+            row.update(error_bound=result.error_bound)
+            rects = result.rects
+        else:
+            rects = solve(sample.M, k, weights=sample.A, method=name, **options)
     except NotImplementedError:
         row.update(status="not implemented", ok="")
         return row, []
@@ -184,9 +212,11 @@ def run(args) -> None:
     rows, solutions = [], {}
     total_jobs = len(samples) * len(ks) * len(methods)
     done = 0
+    started = time.perf_counter()
     for sample in samples:
         for k in ks:
             for method in methods:
+                write_progress(out, done, total_jobs, started, f"{sample.name} · k={k} · {method}")
                 if (method, k) in same:  # not run: a row that says which variant it equals
                     rows.append({**base_row(sample, k, method),
                                  "status": f"same as {same[(method, k)]}", "ok": ""})
@@ -200,6 +230,7 @@ def run(args) -> None:
                     print(f"\r  {done}/{total_jobs}", end="", file=sys.stderr, flush=True)
     if sys.stderr.isatty():
         print(file=sys.stderr)
+    write_progress(out, done, total_jobs, started, None)
 
     with (out / "results.csv").open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=COLUMNS)
@@ -217,6 +248,25 @@ def run(args) -> None:
     if args.charts:
         draw_charts(out)
     print(f"\nresults → {out}")
+
+
+def _duration(seconds: float) -> str:
+    seconds = int(seconds)
+    return f"{seconds // 3600}:{seconds // 60 % 60:02d}:{seconds % 60:02d}"
+
+
+def write_progress(out: Path, done: int, total: int, started: float, current: str | None) -> None:
+    """Rewrite ``progress.txt``: jobs done, elapsed time, rough time left, current job."""
+    elapsed = time.perf_counter() - started
+    lines = [f"{done}/{total} jobs ({done / total:.1%}) · elapsed {_duration(elapsed)}"]
+    if current is None:
+        lines.append("finished")
+    else:
+        if done:
+            # rough: assumes the remaining jobs take as long on average as the ones done
+            lines.append(f"time left (rough estimate): {_duration(elapsed / done * (total - done))}")
+        lines.append(f"now: {current} (since {datetime.now():%H:%M:%S})")
+    (out / "progress.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def code_version() -> dict:
@@ -266,10 +316,15 @@ def draw_charts(out: Path) -> None:
     except ImportError:
         print("(pandas/matplotlib not installed: no charts; pip install -e '.[experiments]')")
         return
-    plots.save_charts(plots.load_runs(out), out / "charts")
+    plots.save_charts(plots.common_samples(plots.load_runs(out)), out / "charts")
 
 
 # --- Summary ------------------------------------------------------------------------------
+
+def has_result(row: dict) -> bool:
+    """True if the row has a solution to evaluate (a MILP with no solution found has none)."""
+    return row["status"] == "ok" and row.get("solver_status") != "no_solution"
+
 
 def _color(text: str, code: str) -> str:
     return f"\033[{code}m{text}\033[0m" if sys.stdout.isatty() else text
@@ -318,7 +373,10 @@ def _stats_line(label: str, group: list[dict]) -> list[str]:
     times = [float(r["time_ms"]) for r in group]
     checked = [r for r in group if str(r["must_be_zero"]) == "True"]
     perfect = [r for r in checked if str(r["ok"]) == "True"]
-    exact = is_exact(group[0]["method"], group[0]["k"])
+    # a MILP row is exact only where it proved the optimum
+    proven = [r for r in group if r.get("solver_status")]
+    exact = (is_exact(group[0]["method"], group[0]["k"])
+             or (proven and all(r["solver_status"] == "optimal" for r in proven)))
     if not checked:
         check = "—"
     elif exact:
@@ -339,16 +397,38 @@ def summarize(rows: list[dict], title: str = "") -> str:
         combos = sorted({(r["method"], int(r["k"])) for r in skipped})
         out.append(_color("not implemented (skipped): "
                           + ", ".join(f"{m} k={k}" for m, k in combos), "33"))
+    too_large = defaultdict(int)
+    for r in rows:
+        if r["status"] == "too large":
+            too_large[(r["method"], int(r["k"]))] += 1
+    if too_large:
+        out.append(_color("too large for the MILP (skipped): "
+                          + ", ".join(f"{m} k={k} ({n} samples)" for (m, k), n in sorted(too_large.items())),
+                          "33"))
+    no_solution = defaultdict(int)
+    for r in rows:
+        if r["status"] == "ok" and not has_result(r):
+            no_solution[(r["method"], int(r["k"]))] += 1
+    if no_solution:
+        out.append(_color("MILP found no solution in time (no result): "
+                          + ", ".join(f"{m} k={k} ({n} samples)" for (m, k), n in sorted(no_solution.items())),
+                          "33"))
     same = sorted({(r["method"], int(r["k"]), r["status"][len("same as "):]) for r in rows
                    if str(r["status"]).startswith("same as ")}, key=lambda c: (c[1], c[0]))
     if same:
         out.append(_color("same as another variant (not run): "
                           + ", ".join(f"{m} k={k} = {other}" for m, k, other in same), "33"))
-    done = [r for r in rows if r["status"] == "ok"]
+    done = [r for r in rows if has_result(r)]
     combos = sorted({(r["method"], int(r["k"])) for r in done}, key=lambda c: (c[1], c[0]))
     for method, k in combos:
         group = [r for r in done if r["method"] == method and int(r["k"]) == k]
         out.append(f"\n=== method={method} · k={k} ===")
+        statuses = [r.get("solver_status") for r in rows if r["method"] == method
+                    and int(r["k"]) == k and r.get("solver_status")]
+        if statuses:
+            counts = {s: statuses.count(s) for s in ("optimal", "time_limit", "no_solution", "too_large")}
+            out.append("MILP: " + " · ".join(f"{s} {n}" for s, n in counts.items() if n)
+                       + f"  (optimum proven in {counts['optimal']}/{len(statuses)})")
         out.append(_level_group_table(group))
         out.append(_correlation_line(group))
         out.append("")
@@ -406,35 +486,68 @@ def _correlation_line(group: list[dict]) -> str:
 
 
 def compare(done: list[dict], combos) -> list[str]:
-    """Side-by-side table when several methods ran for the same k."""
+    """Side-by-side table when several methods ran for the same k.
+
+    Only the samples that every method solved enter the table, so that every mean is taken
+    over the same samples (a method that skips the hardest ones, like a MILP over
+    ``max_variables``, would otherwise look better). The samples left out are counted.
+    """
     out = []
     for k in sorted({c[1] for c in combos}):
         methods = [m for m, kk in combos if kk == k]
         if len(methods) < 2:
             continue
-        rows = defaultdict(dict)
+        solved = defaultdict(dict)  # sample name -> method -> row
         for r in done:
             if int(r["k"]) == k:
-                rows[r["name"]][r["method"]] = float(r["total"])
+                solved[r["name"]][r["method"]] = r
+        common = [name for name, by_method in solved.items() if len(by_method) == len(methods)]
         wins = defaultdict(int)
         ties = 0
-        for errors in rows.values():
-            if len(errors) < len(methods):
-                continue
+        for name in common:
+            errors = {m: float(row["total"]) for m, row in solved[name].items()}
             best = min(errors.values())
             winners = [m for m, e in errors.items() if e == best]
             if len(winners) > 1:
                 ties += 1
             else:
                 wins[winners[0]] += 1
-        lines = []
-        for m in methods:
-            group = [r for r in done if int(r["k"]) == k and r["method"] == m]
-            lines.append([m, f"{mean(float(r['relative']) for r in group):.1%}",
-                          f"{mean(float(r['time_ms']) for r in group):.1f}", str(wins[m])])
-        out.append(f"\n=== comparison · k={k} (ties: {ties}) ===")
-        out.append(_table(["method", "rel. error", "ms mean", "wins"], lines))
+        out.append(f"\n=== comparison · k={k} · {len(common)} samples solved by every method"
+                   f" (ties: {ties}) ===")
+        missing = {m: sum(m not in by_method for by_method in solved.values()) for m in methods}
+        if len(common) < len(solved):
+            out.append(f"left out: {len(solved) - len(common)} samples not solved by every method ("
+                       + ", ".join(f"{m}: {n}" for m, n in missing.items() if n) + ")")
+        if common:
+            lines = []
+            for m in methods:
+                group = [solved[name][m] for name in common]
+                lines.append([m, f"{mean(float(r['relative']) for r in group):.1%}",
+                              f"{mean(float(r['time_ms']) for r in group):.1f}", str(wins[m])])
+            out.append(_table(["method", "rel. error", "ms mean", "wins"], lines))
+        out += _versus_optimum(done, k, methods)
     return out
+
+
+def _versus_optimum(done: list[dict], k: int, methods: list[str]) -> list[str]:
+    """How far every method is from the optimum, on the samples where a MILP proved it."""
+    optimum = {}
+    for r in done:
+        if int(r["k"]) == k and r.get("solver_status") == "optimal":
+            optimum[r["name"]] = (float(r["total"]), float(r["module_weight"]))
+    if not optimum:
+        return []
+    lines = []
+    for m in methods:
+        group = [r for r in done if int(r["k"]) == k and r["method"] == m and r["name"] in optimum]
+        if not group:
+            continue
+        gaps = [(float(r["total"]) - optimum[r["name"]][0]) / optimum[r["name"]][1] for r in group]
+        hits = sum(g <= 1e-9 for g in gaps)
+        lines.append([m, str(len(group)), f"{hits}/{len(group)}", f"{mean(gaps):+.2%}", f"{max(gaps):+.2%}"])
+    return [f"\n=== vs the optimum · k={k} ({len(optimum)} samples where a MILP proved it) ===",
+            _table(["method", "n", "optimal", "mean gap", "max gap"], lines),
+            "(gap = error − optimal error, relative to the module weight)"]
 
 
 def show(args) -> None:
@@ -537,7 +650,7 @@ def draw_sheets(rows, samples_by_name, solutions, folder: Path, n: int, seed: in
         print("(matplotlib not installed: no images; pip install -e '.[experiments]')")
         return
     rng = np.random.default_rng(seed)
-    done = [r for r in rows if r["status"] == "ok"]
+    done = [r for r in rows if has_result(r)]
     for method, k in sorted({(r["method"], r["k"]) for r in done}):
         rows_mk = [r for r in done if r["method"] == method and r["k"] == k]
         picks = [rows_mk[i] for i in rng.choice(len(rows_mk), size=min(n // 2, len(rows_mk)), replace=False)]

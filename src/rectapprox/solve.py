@@ -8,10 +8,12 @@ Checks the input and calls the chosen algorithm. Algorithms live in
   "kadane" (default) | "brute" chooses how k = 1 is solved, both exact; option
   ``compress`` (default True) first merges identical consecutive rows and columns, see
   ``rectapprox.compress``: same optimum, smaller matrix);
-- ``"greedy"``: greedy peeling for any k (best rectangle, forbid its cells, repeat;
-  option ``compress``, default True);
 - ``"beam"``: beam search heuristic for any k (options: ``beam_width``, ``score`` =
-  "optimistic" | "gain", ``compress`` default True).
+  "optimistic" | "gain", ``compress`` default True);
+- ``"milp"``: exact for any k with a MILP solver, if it finishes in time (options:
+  ``backend`` = "highs" | "cpsat" | "scip", ``time_limit`` (s), ``threads``,
+  ``compress`` default True, ``reduce``, ``max_variables``). The solvers are optional dependencies:
+  ``pip install -e ".[milp]"``.
 """
 
 import numpy as np
@@ -20,7 +22,7 @@ from rectapprox.compress import solve_compressed
 from rectapprox.rectangle import Rectangle
 from rectapprox.solvers.beam import beam_search
 from rectapprox.solvers.exact import exact_k1, exact_k2, exact_k3, kadane_k1
-from rectapprox.solvers.greedy import greedy_peel
+from rectapprox.solvers.milp import milp
 
 
 K1_ALGORITHMS = ("brute", "kadane")
@@ -49,8 +51,8 @@ def _exact(m, k, weights, k1_algorithm: str = "kadane", compress: bool = True):
 # name -> function(matrix, k, weights, **options) returning a list of rectangles
 METHODS = {
     "exact": _exact,
-    "greedy": greedy_peel,
     "beam": beam_search,
+    "milp": milp,
 }
 
 

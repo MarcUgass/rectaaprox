@@ -9,6 +9,9 @@ Each figure has four panels:
 
 In (b) and (d) every sample is a faint dot and each method has a line with the median
 per size range. A method keeps the same colour and marker in every figure.
+
+To compare means over the same samples, pass the rows through ``common_samples`` first
+(``benchmark.py`` does): for every k it keeps only the samples that every method solved.
 """
 
 import json
@@ -27,6 +30,9 @@ GROUP_ORDER = ["random", "families", "realistic", "reference"]
 def load_runs(*folders) -> pd.DataFrame:
     """Rows of one or several ``results/<run>/results.csv`` (solved rows only).
 
+    Solved = ``status == "ok"`` and, for a MILP, a solution was found (a MILP that ran out
+    of time with no solution has no result to evaluate).
+
     Column ``variant`` = the method label; if the same label appears in several runs it
     gets the run date appended (an old ``beam`` may not be today's ``beam``).
     ``df.attrs["runs"]`` keeps the ``run.json`` of each folder (when it exists).
@@ -39,7 +45,10 @@ def load_runs(*folders) -> pd.DataFrame:
         info = folder / "run.json"
         infos[folder.name] = json.loads(info.read_text()) if info.exists() else None
     df = pd.concat(frames, ignore_index=True)
-    df = df[df["status"] == "ok"].copy()
+    solved = df["status"] == "ok"
+    if "solver_status" in df:
+        solved &= df["solver_status"] != "no_solution"
+    df = df[solved].copy()
     df["cells"] = df["N"] * df["C"]
     runs_per_label = df.groupby("method")["run"].nunique()
     repeated = df["method"].map(runs_per_label) > 1
@@ -47,6 +56,24 @@ def load_runs(*folders) -> pd.DataFrame:
     df.loc[repeated, "variant"] = df["method"] + " (" + df["run"].str[:16] + ")"
     df.attrs["runs"] = infos
     return df
+
+
+def common_samples(df: pd.DataFrame) -> pd.DataFrame:
+    """For every k, only the samples that every variant (of that k) solved.
+
+    So that the means of different variants are taken over the same samples: a variant
+    that skips the hardest samples (a MILP over ``max_variables``) would otherwise look
+    better. ``df.attrs["left_out"]`` = {k: samples solved by some variant but not all}.
+    """
+    parts, left_out = [], {}
+    for k, data in df.groupby("k"):
+        solved_by = data.groupby("name")["variant"].nunique()
+        keep = solved_by.index[solved_by == data["variant"].nunique()]
+        parts.append(data[data["name"].isin(keep)])
+        left_out[int(k)] = int(len(solved_by) - len(keep))
+    out = pd.concat(parts) if parts else df.iloc[:0]
+    out.attrs = {**df.attrs, "left_out": left_out}
+    return out
 
 
 def styles(variants) -> dict:
@@ -200,8 +227,11 @@ def plot_k(df: pd.DataFrame, k: int, style: dict | None = None):
                for v in variants]
     fig.legend(handles=handles, loc="lower center", ncol=min(len(variants), 6), frameon=False,
                fontsize=9)
-    fig.suptitle(f"k = {k} · {len(data['name'].unique())} samples", x=0.01, ha="left",
-                 fontsize=13, color=TEXT)
+    title = f"k = {k} · {len(data['name'].unique())} samples"
+    left_out = df.attrs.get("left_out", {}).get(k)
+    if left_out is not None:
+        title += f" solved by every method ({left_out} left out)"
+    fig.suptitle(title, x=0.01, ha="left", fontsize=13, color=TEXT)
     fig.tight_layout(rect=(0, 0.05, 1, 0.97))
     return fig
 

@@ -48,7 +48,7 @@ def test_parse_spec():
 def test_is_exact():
     bench = load_benchmark()
     assert bench.is_exact("exact", 2) and bench.is_exact("auto", 1)
-    assert not bench.is_exact("greedy", 2) and not bench.is_exact("beam:score=gain", 2)
+    assert not bench.is_exact("beam", 2) and not bench.is_exact("beam:score=gain", 2)
     assert bench.is_exact("auto", 3)
     assert not bench.is_exact("auto", 4)  # no method for k=4 yet
 
@@ -100,6 +100,7 @@ def test_run_and_show(tmp_path):
     assert len(solved) == len(rows) / 2  # k=4 is not implemented yet
     assert all(r["ok"] == "True" for r in solved)
     assert (out / "summary.txt").exists()
+    assert "finished" in (out / "progress.txt").read_text()
     for name in ("worst", "best", "random"):
         assert (out / "png" / "all" / f"{name}_auto_k1.png").exists()
     for group in ("random", "families", "realistic"):
@@ -165,7 +166,7 @@ def test_run_with_variants_and_charts(tmp_path):
     out = tmp_path / "run"
     subprocess.run(
         [sys.executable, str(SCRIPT), "run", "--samples", str(samples), "--k", "2",
-         "--method", "greedy", "beam", "beam-plain", "--out", str(out), "--images", "0"],
+         "--method", "exact", "beam", "beam-plain", "--out", str(out), "--images", "0"],
         capture_output=True, text=True, check=True,
     )
     info = json.loads((out / "run.json").read_text())
@@ -187,7 +188,7 @@ def test_colours_follow_variants_py():
     load_benchmark()
     import plots
     alone = plots.styles(["exact-brute"])["exact-brute"]
-    with_others = plots.styles(["beam", "exact", "greedy", "exact-brute"])["exact-brute"]
+    with_others = plots.styles(["beam", "exact", "milp-highs", "exact-brute"])["exact-brute"]
     assert alone == with_others  # the same colour whichever variants ran
     two_runs = plots.styles(["beam (run1)", "beam (run2)"])
     assert two_runs["beam (run1)"] != two_runs["beam (run2)"]
@@ -195,12 +196,12 @@ def test_colours_follow_variants_py():
 
 def test_same_as_finds_variants_that_compute_the_same():
     variants = load_variants()
-    same = variants.same_as(["exact", "exact-brute", "beam", "beam-plain", "greedy"], [1, 2])
+    same = variants.same_as(["exact", "exact-brute", "beam", "beam-plain", "milp-highs"], [1, 2])
     assert same[("exact-brute", 2)] == "exact"     # k1_algorithm is not used with k = 2
     assert ("exact-brute", 1) not in same          # but it is with k = 1
     assert same[("beam-plain", 1)] == "beam"       # k = 1: no lookahead, no pruning
     assert ("beam-plain", 2) not in same
-    assert ("greedy", 1) not in same               # another method
+    assert ("milp-highs", 1) not in same           # another method
 
 
 def test_options_used_is_right():
@@ -227,3 +228,67 @@ def test_options_used_is_right():
                 assert a == b, (spec, other, k)
                 checked += 1
     assert checked > 0
+
+
+def test_run_with_milp(tmp_path):
+    """MILP rows: solver status, bound and size; 'too large' rows; the table vs the optimum."""
+    pytest.importorskip("scipy")
+    samples = tmp_path / "samples"
+    generate_all(samples, copies=1, levels=["mini"])
+    out = tmp_path / "run"
+    done = subprocess.run(
+        [sys.executable, str(SCRIPT), "run", "--samples", str(samples), "--k", "4",
+         "--method", "beam", "milp-highs", "milp-highs:max_variables=20", "--out", str(out), "--images", "0"],
+        capture_output=True, text=True, check=True,
+    )
+    assert "vs the optimum · k=4" in done.stdout
+    assert "too large for the MILP (skipped): milp-highs:max_variables=20 k=4" in done.stdout
+    assert "FAIL" not in done.stdout
+    with (out / "results.csv").open() as f:
+        rows = [r for r in csv.DictReader(f) if r["method"] == "milp-highs"]
+    assert rows and all(r["solver_status"] == "optimal" for r in rows)
+    assert all(float(r["error_bound"]) == float(r["total"]) for r in rows)
+    assert all(int(r["n_variables"]) > 0 for r in rows)
+
+
+def _row(name, method, total, k=4, solver_status="", status="ok"):
+    return {"name": name, "method": method, "k": str(k), "status": status, "total": str(total),
+            "relative": str(total / 10), "time_ms": "1.0", "module_weight": "10",
+            "solver_status": solver_status}
+
+
+def test_compare_uses_only_the_samples_every_method_solved():
+    """A method that skips the hardest sample must not get a better mean for it."""
+    bench = load_benchmark()
+    rows = [_row("easy", "beam", 1), _row("easy", "milp", 1, solver_status="optimal"),
+            _row("hard", "beam", 9),  # the MILP skipped it (too large: no row with a result)
+            _row("slow", "beam", 5), _row("slow", "milp", 10, solver_status="no_solution")]
+    done = [r for r in rows if bench.has_result(r)]
+    assert [r["name"] for r in done if r["method"] == "milp"] == ["easy"]
+    text = bench.strip_colors("\n".join(bench.compare(done, [("beam", 4), ("milp", 4)])))
+    assert "comparison · k=4 · 1 samples solved by every method" in text
+    assert "left out: 2 samples not solved by every method (milp: 2)" in text
+    beam_line = next(line for line in text.splitlines() if line.startswith("beam "))
+    assert "10.0%" in beam_line  # the mean over 'easy' only, not over easy + hard + slow
+
+
+def test_summary_lists_milp_without_solution_apart():
+    bench = load_benchmark()
+    base = {"source": "synthetic", "shape": "L", "group": "families", "level": "mini",
+            "k_zero": "2", "must_be_zero": "False", "ok": "True"}
+    rows = [{**base, **_row("a", "milp", 1, solver_status="optimal")},
+            {**base, **_row("b", "milp", 10, solver_status="no_solution")}]
+    text = bench.strip_colors(bench.summarize(rows))
+    assert "MILP found no solution in time (no result): milp k=4 (1 samples)" in text
+    assert "100.0%" not in text  # the sample without a solution is not a 100 % error
+
+
+def test_common_samples_per_k():
+    pd = pytest.importorskip("pandas")
+    import plots
+    df = pd.DataFrame({"k": [3, 3, 3, 4, 4], "name": ["a", "a", "b", "a", "b"],
+                       "variant": ["beam", "milp", "beam", "beam", "beam"]})
+    common = plots.common_samples(df)
+    assert sorted(zip(common["k"], common["name"], common["variant"])) == [
+        (3, "a", "beam"), (3, "a", "milp"), (4, "a", "beam"), (4, "b", "beam")]
+    assert common.attrs["left_out"] == {3: 1, 4: 0}

@@ -32,17 +32,31 @@ VARIANTS = {
     # All the variants run on the compressed matrix (identical consecutive rows and columns
     # merged), as solve does by default since 2026-11-30 (before: see the run.json of
     # older runs). compress=False is still available as a one-off option.
-    "greedy": ("greedy", {"compress": True}),
     # beam: best rectangle of every band + optimistic score (exact for k = 2)
     "beam": ("beam", {"score": "optimistic", "beam_width": 10, "compress": True}),
     # beam that only ranks partial solutions by their current gain (no lookahead)
     "beam-plain": ("beam", {"score": "gain", "beam_width": 10, "compress": True}),
     # exact, with k = 1 solved by brute force (the reference, ~200x slower than Kadane)
     "exact-brute": ("exact", {"k1_algorithm": "brute", "compress": True}),
+    # MILP (exact for any k if it finishes within time_limit seconds), one per backend.
+    # max_variables=50000: larger models are not even built ("too large" in the results);
+    # run without the limit with a one-off option: milp-highs:max_variables=None
+    # (called "milp" until 2026-12-09: runs made before use that name for this variant)
+    "milp-highs": ("milp", {"backend": "highs", "time_limit": 60.0, "threads": None, "compress": True,
+                            "reduce": False, "max_variables": 50000}),
+    "milp-cpsat": ("milp", {"backend": "cpsat", "time_limit": 60.0, "threads": None, "compress": True,
+                            "reduce": False, "max_variables": 50000}),
+    "milp-scip": ("milp", {"backend": "scip", "time_limit": 60.0, "threads": None, "compress": True,
+                           "reduce": False, "max_variables": 50000}),
+    # MILP without the rectangles that have a border not adding gain (same optimum, fewer variables)
+    "milp-reduce": ("milp", {"backend": "highs", "time_limit": 60.0, "threads": None, "compress": True,
+                             "reduce": True, "max_variables": 50000}),
 }
 
 
 def _number(text: str):
+    if text == "None":
+        return None
     for cast in (int, float):
         try:
             return cast(text)
@@ -98,11 +112,13 @@ def full_options(method: str, options: dict, k: int | None = None) -> dict:
 OPTIONS_USED = {
     # k1_algorithm only chooses how k = 1 is solved; k = 2 has a single algorithm
     "exact": lambda k, options: (["k1_algorithm"] if k == 1 else []) + ["compress"],
-    "greedy": lambda k, options: ["compress"],
     # with k = 1 the beam just takes the best candidate: no pruning (beam_width) and
     # nothing to look ahead to (score)
     # (compress counts for every k: on ties it may pick another rectangle)
     "beam": lambda k, options: (["beam_width", "score"] if k >= 2 else []) + ["compress"],
+    # threads is only passed to cpsat
+    "milp": lambda k, options: ["backend", "time_limit", "compress", "reduce", "max_variables"]
+    + (["threads"] if options.get("backend") == "cpsat" else []),
 }
 
 

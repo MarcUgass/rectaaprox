@@ -5,18 +5,18 @@ Each folder is one **method** of `solve(matrix, k, weights=None, method="auto")`
 | Method | Folder | k | Optimal? | Idea |
 |---|---|---|---|---|
 | `"exact"` | [`exact/`](exact/README.md) | 1, 2, 3 | ✅ yes | Kadane's method, or every rectangle with `k1_algorithm="brute"` (k = 1); one guillotine cut and the best rectangle on each side (k = 2); a first cut with one rectangle on one side and the best pair on the other (k = 3) |
-| `"greedy"` | [`greedy/`](greedy/README.md) | any | no | Best rectangle, forbid its cells, repeat |
 | `"beam"` | [`beam/`](beam/README.md) | any | k = 2: yes · k ≥ 3: no | Add one rectangle at a time keeping the best partial solutions (ranked by their gain + the best rectangle they can still take); candidates = best rectangle of every band |
+| `"milp"` | [`milp/`](milp/README.md) | any | ✅ yes, if it finishes within `time_limit` | One 0/1 variable per rectangle with a positive gain, "at most one per cell" and "at most k" rules, solved by an optional MILP solver (HiGHS, SCIP, CP-SAT); slow on large matrices, used as a reference |
 | `"auto"` | — | 1, 2, 3 | — | Picks the best available method for `k` (today: `exact`) |
 
 Mean relative error and mean time per sample on the synthetic samples (all on the
 compressed matrix, the default):
 
-| k | exact | beam | greedy |
-|---|---|---|---|
-| 1 | 26.6 % · 0.3 ms | 26.6 % · 2.6 ms | 26.6 % · 0.8 ms |
-| 2 | 12.7 % · 1.6 ms | 12.7 % · 3.6 ms | 16.1 % · 1.3 ms |
-| 3 | **6.7 %** · 6.0 ms | 7.05 % · 4.6 ms | 12.5 % · 1.9 ms |
+| k | exact | beam |
+|---|---|---|
+| 1 | 26.6 % · 0.3 ms | 26.6 % · 2.6 ms |
+| 2 | 12.7 % · 1.6 ms | 12.7 % · 3.6 ms |
+| 3 | **6.7 %** · 6.0 ms | 7.05 % · 4.6 ms |
 
 For k ≤ 3 the exact solver is the reference to beat (optimal, and usually the fastest).
 
@@ -36,7 +36,7 @@ All solvers use the same tools from the library:
   consecutive rows and columns (each merged cell weighs as much as the cells it stands
   for), so a solver works on a smaller matrix; `expand` stretches its rectangles back. The
   optimum does not change (see the proof in the module). Every method has the option
-  `compress`, on by default: `exact` and `greedy` give the same result, faster; `beam`
+  `compress`, on by default: `exact` gives the same result, faster; `beam`
   is faster and usually better (fewer near-copies among its candidates). `solve_compressed(solver, M, k)` wraps
   any solver this way. For now it only merges without weights or with all weights equal.
 
@@ -51,7 +51,7 @@ All solvers use the same tools from the library:
    small matrices).
 4. Give it a name in `experiments/variants.py` (the method with all its options) and
    compare it with the other methods:
-   `python experiments/benchmark.py run --k 1 2 3 --method exact greedy beam <variant>`
+   `python experiments/benchmark.py run --k 1 2 3 --method exact beam <variant>`
    (one-off options after a colon: `beam:beam_width=50`).
 
 A **modification of an existing method** does not need a new folder: add it as a new value
@@ -94,7 +94,7 @@ per sample), all on the same computer; times from different runs vary by about �
 
 | Step | Idea | Error | Time |
 |---|---|---|---|
-| greedy | best rectangle, forbid its cells, repeat | 12.5 % | 8 ms |
+| greedy (removed on 2026-12-07: far behind beam) | best rectangle, forbid its cells, repeat | 12.5 % | 8 ms |
 | greedy + compression | same result (each step is an exact search that keeps the groups of rows) | 12.5 % | **1.9 ms** |
 | beam, candidates = the 200 best rectangles | they are near-copies of the same rectangle and cannot be combined | 22.2 % | ~22 ms |
 | beam, candidates = best rectangle of every band | varied candidates: the pieces of good solutions are in the pool | 9.7 % | 15 ms |

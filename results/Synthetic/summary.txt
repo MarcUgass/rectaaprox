@@ -1,5 +1,7 @@
-samples/synthetic · k=[1, 2, 3] · ['exact', 'greedy', 'beam', 'beam-plain', 'exact-brute']
-same as another variant (not run): beam-plain k=1 = beam, exact-brute k=2 = exact, exact-brute k=3 = exact
+samples/synthetic · k=[1, 2, 3, 4, 5] · ['exact', 'greedy', 'beam', 'beam-plain', 'milp', 'milp-scip', 'milp-cpsat', 'milp-reduce']
+not implemented (skipped): exact k=4, exact k=5
+too large for the MILP (skipped): milp k=1 (62 samples), milp k=2 (62 samples), milp k=3 (62 samples), milp k=4 (62 samples), milp k=5 (62 samples), milp-cpsat k=1 (62 samples), milp-cpsat k=2 (62 samples), milp-cpsat k=3 (62 samples), milp-cpsat k=4 (62 samples), milp-cpsat k=5 (62 samples), milp-reduce k=1 (44 samples), milp-reduce k=2 (44 samples), milp-reduce k=3 (44 samples), milp-reduce k=4 (44 samples), milp-reduce k=5 (44 samples), milp-scip k=1 (62 samples), milp-scip k=2 (62 samples), milp-scip k=3 (62 samples), milp-scip k=4 (62 samples), milp-scip k=5 (62 samples)
+MILP found no solution in time (no result): milp k=1 (3 samples), milp-reduce k=1 (21 samples), milp-reduce k=2 (14 samples), milp-reduce k=3 (14 samples), milp-reduce k=4 (13 samples), milp-reduce k=5 (14 samples)
 
 === method=beam · k=1 ===
 mean relative error · group × size level (n)
@@ -13,29 +15,65 @@ Spearman k_zero–error: 0.29  (random 0.67 · families 0.39 · realistic 0.16)
 
 group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
 ------------------  ---  ----------  -----  ---------------------  -------  ------
-reference · small   1    24.0%       24.0%  —                      0.5      0.5   
-synthetic · mini    117  26.4%       66.7%  perfect 6/6            0.4      2.2   
-synthetic · small   138  25.0%       57.1%  perfect 6/6            0.5      2.0   
-synthetic · medium  156  26.5%       58.5%  perfect 6/6            1.6      9.5   
-synthetic · large   192  27.9%       72.0%  perfect 6/6            6.2      66.2  
-TOTAL               604  26.6%       72.0%  perfect 24/24          2.6      66.2  
+reference · small   1    24.0%       24.0%  —                      0.9      0.9   
+synthetic · mini    117  26.4%       66.7%  perfect 6/6            0.6      1.8   
+synthetic · small   138  25.0%       57.1%  perfect 6/6            0.9      2.3   
+synthetic · medium  156  26.5%       58.5%  perfect 6/6            2.0      14.3  
+synthetic · large   192  27.9%       72.0%  perfect 6/6            5.5      39.7  
+TOTAL               604  26.6%       72.0%  perfect 24/24          2.6      39.7  
 
 group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
 ---------  ---  ----------  -----  ---------------------  -------  ------
-E          9    30.0%       53.3%  —                      0.4      1.0   
-H          12   25.5%       50.0%  —                      0.3      0.3   
-L          12   19.4%       29.5%  —                      0.3      0.6   
-T          12   17.1%       34.1%  —                      0.3      0.4   
-U          12   18.2%       31.2%  —                      0.3      0.3   
-Z          12   28.9%       50.0%  —                      0.3      0.4   
-cross      12   29.4%       45.0%  —                      0.3      0.3   
-cut        144  21.8%       46.7%  —                      5.5      66.2  
-cutnotch   144  29.7%       66.7%  —                      4.4      45.0  
-free       66   26.9%       51.3%  —                      0.4      1.0   
-kzero      90   37.2%       72.0%  perfect 12/12          0.6      2.0   
-rect       12   0.0%        0.0%   perfect 12/12          0.2      0.2   
-reference  1    24.0%       24.0%  —                      0.5      0.5   
-stairs     66   23.6%       42.1%  —                      0.5      1.5   
+E          9    30.0%       53.3%  —                      0.8      1.2   
+H          12   25.5%       50.0%  —                      0.5      0.7   
+L          12   19.4%       29.5%  —                      0.6      0.8   
+T          12   17.1%       34.1%  —                      0.9      2.3   
+U          12   18.2%       31.2%  —                      0.6      1.1   
+Z          12   28.9%       50.0%  —                      0.5      0.6   
+cross      12   29.4%       45.0%  —                      0.8      1.8   
+cut        144  21.8%       46.7%  —                      4.6      32.7  
+cutnotch   144  29.7%       66.7%  —                      4.5      39.7  
+free       66   26.9%       51.3%  —                      0.7      1.4   
+kzero      90   37.2%       72.0%  perfect 12/12          0.9      3.1   
+rect       12   0.0%        0.0%   perfect 12/12          0.4      0.7   
+reference  1    24.0%       24.0%  —                      0.9      0.9   
+stairs     66   23.6%       42.1%  —                      0.9      2.0   
+
+=== method=beam-plain · k=1 ===
+mean relative error · group × size level (n)
+group      mini      small     medium    large   
+---------  --------  --------  --------  --------
+random     23% (18)  28% (30)  34% (42)  37% (66)
+families   23% (27)  23% (36)  20% (42)  22% (54)
+realistic  28% (72)  25% (72)  26% (72)  24% (72)
+reference  —         24% (1)   —         —       
+Spearman k_zero–error: 0.29  (random 0.67 · families 0.39 · realistic 0.16)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+------------------  ---  ----------  -----  ---------------------  -------  ------
+reference · small   1    24.0%       24.0%  —                      0.9      0.9   
+synthetic · mini    117  26.4%       66.7%  perfect 6/6            0.5      1.0   
+synthetic · small   138  25.0%       57.1%  perfect 6/6            0.8      2.5   
+synthetic · medium  156  26.5%       58.5%  perfect 6/6            1.8      10.8  
+synthetic · large   192  27.9%       72.0%  perfect 6/6            6.6      47.1  
+TOTAL               604  26.6%       72.0%  perfect 24/24          2.8      47.1  
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+---------  ---  ----------  -----  ---------------------  -------  ------
+E          9    30.0%       53.3%  —                      0.7      1.6   
+H          12   25.5%       50.0%  —                      0.5      0.5   
+L          12   19.4%       29.5%  —                      0.4      0.5   
+T          12   17.1%       34.1%  —                      0.4      0.5   
+U          12   18.2%       31.2%  —                      0.4      0.5   
+Z          12   28.9%       50.0%  —                      0.4      0.5   
+cross      12   29.4%       45.0%  —                      0.5      0.6   
+cut        144  21.8%       46.7%  —                      5.4      46.4  
+cutnotch   144  29.7%       66.7%  —                      5.1      47.1  
+free       66   26.9%       51.3%  —                      0.6      1.3   
+kzero      90   37.2%       72.0%  perfect 12/12          0.8      2.3   
+rect       12   0.0%        0.0%   perfect 12/12          0.4      0.5   
+reference  1    24.0%       24.0%  —                      0.9      0.9   
+stairs     66   23.6%       42.1%  —                      0.8      1.9   
 
 === method=exact · k=1 ===
 mean relative error · group × size level (n)
@@ -49,65 +87,29 @@ Spearman k_zero–error: 0.29  (random 0.67 · families 0.39 · realistic 0.16)
 
 group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
 ------------------  ---  ----------  -----  ---------------------  -------  ------
-reference · small   1    24.0%       24.0%  —                      0.2      0.2   
-synthetic · mini    117  26.4%       66.7%  6/6 ✓                  0.2      1.2   
-synthetic · small   138  25.0%       57.1%  6/6 ✓                  0.2      0.9   
-synthetic · medium  156  26.5%       58.5%  6/6 ✓                  0.3      1.7   
-synthetic · large   192  27.9%       72.0%  6/6 ✓                  0.4      4.1   
-TOTAL               604  26.6%       72.0%  24/24 ✓                0.3      4.1   
-
-group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
----------  ---  ----------  -----  ---------------------  -------  ------
-E          9    30.0%       53.3%  —                      0.2      0.9   
-H          12   25.5%       50.0%  —                      0.1      0.2   
-L          12   19.4%       29.5%  —                      0.2      0.3   
-T          12   17.1%       34.1%  —                      0.2      0.3   
-U          12   18.2%       31.2%  —                      0.2      0.2   
-Z          12   28.9%       50.0%  —                      0.2      0.2   
-cross      12   29.4%       45.0%  —                      0.2      0.2   
-cut        144  21.8%       46.7%  —                      0.5      4.1   
-cutnotch   144  29.7%       66.7%  —                      0.3      1.5   
-free       66   26.9%       51.3%  —                      0.2      0.5   
-kzero      90   37.2%       72.0%  12/12 ✓                0.2      0.3   
-rect       12   0.0%        0.0%   12/12 ✓                0.1      0.2   
-reference  1    24.0%       24.0%  —                      0.2      0.2   
-stairs     66   23.6%       42.1%  —                      0.2      0.4   
-
-=== method=exact-brute · k=1 ===
-mean relative error · group × size level (n)
-group      mini      small     medium    large   
----------  --------  --------  --------  --------
-random     23% (18)  28% (30)  34% (42)  37% (66)
-families   23% (27)  23% (36)  20% (42)  22% (54)
-realistic  28% (72)  25% (72)  26% (72)  24% (72)
-reference  —         24% (1)   —         —       
-Spearman k_zero–error: 0.29  (random 0.67 · families 0.39 · realistic 0.16)
-
-group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
-------------------  ---  ----------  -----  ---------------------  -------  ------
 reference · small   1    24.0%       24.0%  —                      0.4      0.4   
-synthetic · mini    117  26.4%       66.7%  6/6 ✓                  0.2      0.9   
-synthetic · small   138  25.0%       57.1%  6/6 ✓                  0.5      2.6   
-synthetic · medium  156  26.5%       58.5%  6/6 ✓                  4.0      37.9  
-synthetic · large   192  27.9%       72.0%  6/6 ✓                  30.1     315.2 
-TOTAL               604  26.6%       72.0%  24/24 ✓                10.7     315.2 
+synthetic · mini    117  26.4%       66.7%  6/6 ✓                  0.4      1.0   
+synthetic · small   138  25.0%       57.1%  6/6 ✓                  0.4      1.2   
+synthetic · medium  156  26.5%       58.5%  6/6 ✓                  0.4      1.4   
+synthetic · large   192  27.9%       72.0%  6/6 ✓                  0.5      1.3   
+TOTAL               604  26.6%       72.0%  24/24 ✓                0.5      1.4   
 
 group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
 ---------  ---  ----------  -----  ---------------------  -------  ------
-E          9    30.0%       53.3%  —                      0.2      0.4   
-H          12   25.5%       50.0%  —                      0.1      0.1   
-L          12   19.4%       29.5%  —                      0.2      0.4   
-T          12   17.1%       34.1%  —                      0.1      0.2   
-U          12   18.2%       31.2%  —                      0.1      0.2   
-Z          12   28.9%       50.0%  —                      0.1      0.3   
-cross      12   29.4%       45.0%  —                      0.1      0.2   
-cut        144  21.8%       46.7%  —                      24.1     315.2 
-cutnotch   144  29.7%       66.7%  —                      20.1     219.6 
-free       66   26.9%       51.3%  —                      0.3      1.1   
-kzero      90   37.2%       72.0%  12/12 ✓                0.6      4.6   
-rect       12   0.0%        0.0%   12/12 ✓                0.1      0.1   
+E          9    30.0%       53.3%  —                      0.4      0.7   
+H          12   25.5%       50.0%  —                      0.4      0.5   
+L          12   19.4%       29.5%  —                      0.4      0.8   
+T          12   17.1%       34.1%  —                      0.5      1.2   
+U          12   18.2%       31.2%  —                      0.4      0.6   
+Z          12   28.9%       50.0%  —                      0.4      0.5   
+cross      12   29.4%       45.0%  —                      0.5      1.0   
+cut        144  21.8%       46.7%  —                      0.5      1.4   
+cutnotch   144  29.7%       66.7%  —                      0.5      1.3   
+free       66   26.9%       51.3%  —                      0.4      0.6   
+kzero      90   37.2%       72.0%  12/12 ✓                0.4      0.5   
+rect       12   0.0%        0.0%   12/12 ✓                0.3      0.4   
 reference  1    24.0%       24.0%  —                      0.4      0.4   
-stairs     66   23.6%       42.1%  —                      0.5      2.6   
+stairs     66   23.6%       42.1%  —                      0.4      0.6   
 
 === method=greedy · k=1 ===
 mean relative error · group × size level (n)
@@ -121,29 +123,177 @@ Spearman k_zero–error: 0.29  (random 0.67 · families 0.39 · realistic 0.16)
 
 group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
 ------------------  ---  ----------  -----  ---------------------  -------  ------
-reference · small   1    24.0%       24.0%  —                      0.3      0.3   
-synthetic · mini    117  26.4%       66.7%  perfect 6/6            0.2      1.2   
-synthetic · small   138  25.0%       57.1%  perfect 6/6            0.3      0.8   
-synthetic · medium  156  26.5%       58.5%  perfect 6/6            0.5      2.9   
-synthetic · large   192  27.9%       72.0%  perfect 6/6            1.6      16.8  
-TOTAL               604  26.6%       72.0%  perfect 24/24          0.7      16.8  
+reference · small   1    24.0%       24.0%  —                      0.5      0.5   
+synthetic · mini    117  26.4%       66.7%  perfect 6/6            0.4      1.2   
+synthetic · small   138  25.0%       57.1%  perfect 6/6            0.5      1.5   
+synthetic · medium  156  26.5%       58.5%  perfect 6/6            0.8      3.7   
+synthetic · large   192  27.9%       72.0%  perfect 6/6            1.6      10.9  
+TOTAL               604  26.6%       72.0%  perfect 24/24          0.9      10.9  
 
 group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
 ---------  ---  ----------  -----  ---------------------  -------  ------
-E          9    30.0%       53.3%  —                      0.3      0.6   
-H          12   25.5%       50.0%  —                      0.2      0.2   
-L          12   19.4%       29.5%  —                      0.2      0.5   
-T          12   17.1%       34.1%  —                      0.2      0.2   
-U          12   18.2%       31.2%  —                      0.2      0.2   
-Z          12   28.9%       50.0%  —                      0.2      0.2   
-cross      12   29.4%       45.0%  —                      0.2      0.2   
-cut        144  21.8%       46.7%  —                      1.5      16.8  
-cutnotch   144  29.7%       66.7%  —                      1.1      8.5   
-free       66   26.9%       51.3%  —                      0.2      0.6   
-kzero      90   37.2%       72.0%  perfect 12/12          0.3      0.7   
-rect       12   0.0%        0.0%   perfect 12/12          0.1      0.2   
-reference  1    24.0%       24.0%  —                      0.3      0.3   
-stairs     66   23.6%       42.1%  —                      0.3      0.5   
+E          9    30.0%       53.3%  —                      0.5      0.7   
+H          12   25.5%       50.0%  —                      0.4      0.5   
+L          12   19.4%       29.5%  —                      0.4      0.5   
+T          12   17.1%       34.1%  —                      0.6      1.5   
+U          12   18.2%       31.2%  —                      0.5      0.9   
+Z          12   28.9%       50.0%  —                      0.4      0.5   
+cross      12   29.4%       45.0%  —                      0.6      1.3   
+cut        144  21.8%       46.7%  —                      1.4      10.9  
+cutnotch   144  29.7%       66.7%  —                      1.3      8.2   
+free       66   26.9%       51.3%  —                      0.5      1.0   
+kzero      90   37.2%       72.0%  perfect 12/12          0.5      1.3   
+rect       12   0.0%        0.0%   perfect 12/12          0.3      0.5   
+reference  1    24.0%       24.0%  —                      0.5      0.5   
+stairs     66   23.6%       42.1%  —                      0.5      1.1   
+
+=== method=milp · k=1 ===
+MILP: optimal 539 · no_solution 3 · too_large 62  (optimum proven in 539/604)
+mean relative error · group × size level (n)
+group      mini      small     medium    large   
+---------  --------  --------  --------  --------
+random     23% (18)  28% (30)  34% (42)  37% (66)
+families   23% (27)  23% (36)  20% (42)  22% (54)
+realistic  28% (72)  25% (72)  25% (64)  12% (15)
+reference  —         24% (1)   —         —       
+Spearman k_zero–error: 0.32  (random 0.67 · families 0.39 · realistic 0.09)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+------------------  ---  ----------  -----  ---------------------  -------  -------
+reference · small   1    24.0%       24.0%  —                      13.9     13.9   
+synthetic · mini    117  26.4%       66.7%  6/6 ✓                  5.3      20.2   
+synthetic · small   138  25.0%       57.1%  6/6 ✓                  81.2     839.8  
+synthetic · medium  148  26.2%       58.5%  6/6 ✓                  3791.3   54780.4
+synthetic · large   135  28.0%       72.0%  6/6 ✓                  599.6    50282.3
+TOTAL               539  26.4%       72.0%  24/24 ✓                1213.2   54780.4
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+---------  ---  ----------  -----  ---------------------  -------  -------
+E          9    30.0%       53.3%  —                      42.6     345.5  
+H          12   25.5%       50.0%  —                      3.9      5.1    
+L          12   19.4%       29.5%  —                      3.1      4.3    
+T          12   17.1%       34.1%  —                      4.7      9.1    
+U          12   18.2%       31.2%  —                      3.9      6.0    
+Z          12   28.9%       50.0%  —                      3.7      4.7    
+cross      12   29.4%       45.0%  —                      5.1      8.5    
+cut        108  20.8%       46.7%  —                      3855.6   54780.4
+cutnotch   115  29.1%       66.7%  —                      1891.4   40696.8
+free       66   26.9%       51.3%  —                      18.7     304.2  
+kzero      90   37.2%       72.0%  12/12 ✓                137.5    1532.1 
+rect       12   0.0%        0.0%   12/12 ✓                2.5      3.0    
+reference  1    24.0%       24.0%  —                      13.9     13.9   
+stairs     66   23.6%       42.1%  —                      85.7     703.4  
+
+=== method=milp-cpsat · k=1 ===
+MILP: optimal 542 · too_large 62  (optimum proven in 542/604)
+mean relative error · group × size level (n)
+group      mini      small     medium    large   
+---------  --------  --------  --------  --------
+random     23% (18)  28% (30)  34% (42)  37% (66)
+families   23% (27)  23% (36)  20% (42)  22% (54)
+realistic  28% (72)  25% (72)  25% (66)  12% (16)
+reference  —         24% (1)   —         —       
+Spearman k_zero–error: 0.32  (random 0.67 · families 0.39 · realistic 0.10)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+------------------  ---  ----------  -----  ---------------------  -------  ------
+reference · small   1    24.0%       24.0%  —                      13.2     13.2  
+synthetic · mini    117  26.4%       66.7%  6/6 ✓                  7.7      17.7  
+synthetic · small   138  25.0%       57.1%  6/6 ✓                  61.9     723.3 
+synthetic · medium  150  26.3%       58.5%  6/6 ✓                  734.3    6136.7
+synthetic · large   136  27.9%       72.0%  6/6 ✓                  214.0    5860.4
+TOTAL               542  26.4%       72.0%  24/24 ✓                274.4    6136.7
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+---------  ---  ----------  -----  ---------------------  -------  ------
+E          9    30.0%       53.3%  —                      33.8     250.2 
+H          12   25.5%       50.0%  —                      6.8      7.5   
+L          12   19.4%       29.5%  —                      5.6      8.2   
+T          12   17.1%       34.1%  —                      8.0      14.0  
+U          12   18.2%       31.2%  —                      7.3      11.4  
+Z          12   28.9%       50.0%  —                      6.6      7.8   
+cross      12   29.4%       45.0%  —                      7.8      11.3  
+cut        110  20.8%       46.7%  —                      665.6    6136.7
+cutnotch   116  29.2%       66.7%  —                      525.7    5201.3
+free       66   26.9%       51.3%  —                      14.0     171.1 
+kzero      90   37.2%       72.0%  12/12 ✓                101.3    1364.3
+rect       12   0.0%        0.0%   12/12 ✓                4.9      5.2   
+reference  1    24.0%       24.0%  —                      13.2     13.2  
+stairs     66   23.6%       42.1%  —                      54.3     462.5 
+
+=== method=milp-reduce · k=1 ===
+MILP: optimal 539 · no_solution 21 · too_large 44  (optimum proven in 539/604)
+mean relative error · group × size level (n)
+group      mini      small     medium    large   
+---------  --------  --------  --------  --------
+random     23% (18)  28% (30)  34% (42)  37% (66)
+families   23% (27)  23% (36)  20% (42)  22% (54)
+realistic  28% (72)  25% (72)  25% (64)  12% (15)
+reference  —         24% (1)   —         —       
+Spearman k_zero–error: 0.32  (random 0.67 · families 0.39 · realistic 0.09)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+------------------  ---  ----------  -----  ---------------------  -------  -------
+reference · small   1    24.0%       24.0%  —                      5.5      5.5    
+synthetic · mini    117  26.4%       66.7%  6/6 ✓                  4.6      11.0   
+synthetic · small   138  25.0%       57.1%  6/6 ✓                  45.2     661.1  
+synthetic · medium  148  26.2%       58.5%  6/6 ✓                  3265.8   44556.3
+synthetic · large   135  28.0%       72.0%  6/6 ✓                  510.4    48652.4
+TOTAL               539  26.4%       72.0%  24/24 ✓                1037.2   48652.4
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+---------  ---  ----------  -----  ---------------------  -------  -------
+E          9    30.0%       53.3%  —                      4.6      5.8    
+H          12   25.5%       50.0%  —                      4.2      5.7    
+L          12   19.4%       29.5%  —                      3.7      7.6    
+T          12   17.1%       34.1%  —                      5.5      8.8    
+U          12   18.2%       31.2%  —                      4.4      5.3    
+Z          12   28.9%       50.0%  —                      4.1      5.5    
+cross      12   29.4%       45.0%  —                      5.3      10.1   
+cut        108  20.8%       46.7%  —                      3393.9   48652.4
+cutnotch   115  29.1%       66.7%  —                      1575.0   34521.0
+free       66   26.9%       51.3%  —                      12.8     153.4  
+kzero      90   37.2%       72.0%  12/12 ✓                72.1     1131.9 
+rect       12   0.0%        0.0%   12/12 ✓                3.2      3.8    
+reference  1    24.0%       24.0%  —                      5.5      5.5    
+stairs     66   23.6%       42.1%  —                      54.7     445.6  
+
+=== method=milp-scip · k=1 ===
+MILP: optimal 542 · too_large 62  (optimum proven in 542/604)
+mean relative error · group × size level (n)
+group      mini      small     medium    large   
+---------  --------  --------  --------  --------
+random     23% (18)  28% (30)  34% (42)  37% (66)
+families   23% (27)  23% (36)  20% (42)  22% (54)
+realistic  28% (72)  25% (72)  25% (66)  12% (16)
+reference  —         24% (1)   —         —       
+Spearman k_zero–error: 0.32  (random 0.67 · families 0.39 · realistic 0.10)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+------------------  ---  ----------  -----  ---------------------  -------  ------
+reference · small   1    24.0%       24.0%  —                      11.6     11.6  
+synthetic · mini    117  26.4%       66.7%  6/6 ✓                  7.4      22.0  
+synthetic · small   138  25.0%       57.1%  6/6 ✓                  24.8     194.9 
+synthetic · medium  150  26.3%       58.5%  6/6 ✓                  647.8    8685.1
+synthetic · large   136  27.9%       72.0%  6/6 ✓                  177.7    9908.7
+TOTAL               542  26.4%       72.0%  24/24 ✓                231.8    9908.7
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+---------  ---  ----------  -----  ---------------------  -------  ------
+E          9    30.0%       53.3%  —                      8.1      21.1  
+H          12   25.5%       50.0%  —                      6.4      7.6   
+L          12   19.4%       29.5%  —                      5.5      8.5   
+T          12   17.1%       34.1%  —                      8.5      14.3  
+U          12   18.2%       31.2%  —                      6.9      8.5   
+Z          12   28.9%       50.0%  —                      7.1      9.3   
+cross      12   29.4%       45.0%  —                      8.7      14.7  
+cut        110  20.8%       46.7%  —                      629.6    9908.7
+cutnotch   116  29.2%       66.7%  —                      416.1    7591.8
+free       66   26.9%       51.3%  —                      9.6      63.8  
+kzero      90   37.2%       72.0%  12/12 ✓                59.2     745.2 
+rect       12   0.0%        0.0%   12/12 ✓                5.1      5.6   
+reference  1    24.0%       24.0%  —                      11.6     11.6  
+stairs     66   23.6%       42.1%  —                      22.7     163.9 
 
 === method=beam · k=2 ===
 mean relative error · group × size level (n)
@@ -157,29 +307,29 @@ Spearman k_zero–error: 0.61  (random 0.85 · families 0.76 · realistic 0.42)
 
 group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
 ------------------  ---  ----------  -----  ---------------------  -------  ------
-reference · small   1    12.0%       12.0%  —                      0.8      0.8   
-synthetic · mini    117  10.8%       36.4%  perfect 29/29          0.6      4.3   
-synthetic · small   138  11.5%       29.3%  perfect 20/20          0.8      2.2   
-synthetic · medium  156  12.5%       40.5%  perfect 19/19          2.1      11.6  
-synthetic · large   192  14.9%       50.5%  perfect 20/20          8.7      63.0  
-TOTAL               604  12.7%       50.5%  perfect 88/88          3.6      63.0  
+reference · small   1    12.0%       12.0%  —                      1.0      1.0   
+synthetic · mini    117  10.8%       36.4%  perfect 29/29          0.8      2.7   
+synthetic · small   138  11.5%       29.3%  perfect 20/20          1.0      2.4   
+synthetic · medium  156  12.5%       40.5%  perfect 19/19          2.4      15.4  
+synthetic · large   192  14.9%       50.5%  perfect 20/20          7.2      48.1  
+TOTAL               604  12.7%       50.5%  perfect 88/88          3.3      48.1  
 
 group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
 ---------  ---  ----------  -----  ---------------------  -------  ------
-E          9    18.2%       31.2%  —                      0.7      1.8   
-H          12   10.3%       17.6%  —                      0.4      0.5   
-L          12   0.0%        0.0%   perfect 12/12          0.4      0.7   
-T          12   0.0%        0.0%   perfect 12/12          0.5      1.0   
-U          12   10.7%       20.0%  —                      0.5      0.6   
-Z          12   0.0%        0.0%   perfect 12/12          0.5      0.7   
-cross      12   11.4%       18.2%  —                      0.5      0.8   
-cut        144  12.2%       26.2%  perfect 5/5            7.4      53.0  
-cutnotch   144  15.5%       33.3%  perfect 3/3            6.3      63.0  
-free       66   11.1%       28.6%  perfect 8/8            0.7      1.3   
-kzero      90   19.6%       50.5%  perfect 24/24          0.8      2.5   
-rect       12   0.0%        0.0%   perfect 12/12          0.3      0.3   
-reference  1    12.0%       12.0%  —                      0.8      0.8   
-stairs     66   9.5%        22.7%  —                      0.8      2.1   
+E          9    18.2%       31.2%  —                      0.9      1.2   
+H          12   10.3%       17.6%  —                      0.8      0.9   
+L          12   0.0%        0.0%   perfect 12/12          0.7      1.8   
+T          12   0.0%        0.0%   perfect 12/12          1.3      2.7   
+U          12   10.7%       20.0%  —                      0.9      1.3   
+Z          12   0.0%        0.0%   perfect 12/12          1.0      1.4   
+cross      12   11.4%       18.2%  —                      1.3      3.2   
+cut        144  12.2%       26.2%  perfect 5/5            5.8      44.8  
+cutnotch   144  15.5%       33.3%  perfect 3/3            5.8      48.1  
+free       66   11.1%       28.6%  perfect 8/8            0.9      2.2   
+kzero      90   19.6%       50.5%  perfect 24/24          1.1      3.0   
+rect       12   0.0%        0.0%   perfect 12/12          0.5      0.7   
+reference  1    12.0%       12.0%  —                      1.0      1.0   
+stairs     66   9.5%        22.7%  —                      1.1      2.3   
 
 === method=beam-plain · k=2 ===
 mean relative error · group × size level (n)
@@ -193,29 +343,29 @@ Spearman k_zero–error: 0.65  (random 0.86 · families 0.76 · realistic 0.50)
 
 group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
 ------------------  ---  ----------  -----  ---------------------  -------  ------
-reference · small   1    12.0%       12.0%  —                      0.7      0.7   
-synthetic · mini    117  10.8%       36.4%  perfect 29/29          0.6      3.6   
-synthetic · small   138  11.9%       29.4%  perfect 20/20          0.7      2.0   
-synthetic · medium  156  13.4%       44.8%  perfect 19/19          1.8      9.0   
-synthetic · large   192  15.9%       50.5%  perfect 20/20          6.7      46.1  
-TOTAL               604  13.3%       50.5%  perfect 88/88          2.9      46.1  
+reference · small   1    12.0%       12.0%  —                      1.1      1.1   
+synthetic · mini    117  10.8%       36.4%  perfect 29/29          0.7      1.3   
+synthetic · small   138  11.9%       29.4%  perfect 20/20          1.0      2.5   
+synthetic · medium  156  13.4%       44.8%  perfect 19/19          2.1      10.8  
+synthetic · large   192  15.9%       50.5%  perfect 20/20          6.8      47.4  
+TOTAL               604  13.3%       50.5%  perfect 88/88          3.1      47.4  
 
 group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
 ---------  ---  ----------  -----  ---------------------  -------  ------
-E          9    18.2%       31.2%  —                      0.6      0.9   
-H          12   10.3%       17.6%  —                      0.4      0.5   
-L          12   0.0%        0.0%   perfect 12/12          0.4      0.7   
-T          12   0.0%        0.0%   perfect 12/12          0.6      0.9   
-U          12   10.7%       20.0%  —                      0.4      0.6   
-Z          12   0.0%        0.0%   perfect 12/12          0.4      0.6   
-cross      12   11.4%       18.2%  —                      0.5      0.6   
-cut        144  13.3%       30.0%  perfect 5/5            5.7      39.8  
-cutnotch   144  16.7%       40.2%  perfect 3/3            5.0      46.1  
-free       66   11.2%       28.6%  perfect 8/8            0.6      1.1   
-kzero      90   20.2%       50.5%  perfect 24/24          0.8      2.3   
-rect       12   0.0%        0.0%   perfect 12/12          0.2      0.3   
-reference  1    12.0%       12.0%  —                      0.7      0.7   
-stairs     66   9.5%        22.7%  —                      0.8      1.8   
+E          9    18.2%       31.2%  —                      0.8      0.9   
+H          12   10.3%       17.6%  —                      0.6      0.7   
+L          12   0.0%        0.0%   perfect 12/12          0.5      0.6   
+T          12   0.0%        0.0%   perfect 12/12          0.5      0.7   
+U          12   10.7%       20.0%  —                      0.5      0.6   
+Z          12   0.0%        0.0%   perfect 12/12          0.5      0.6   
+cross      12   11.4%       18.2%  —                      0.6      0.8   
+cut        144  13.3%       30.0%  perfect 5/5            5.6      47.4  
+cutnotch   144  16.7%       40.2%  perfect 3/3            5.4      47.3  
+free       66   11.2%       28.6%  perfect 8/8            0.8      1.5   
+kzero      90   20.2%       50.5%  perfect 24/24          1.1      3.0   
+rect       12   0.0%        0.0%   perfect 12/12          0.4      0.5   
+reference  1    12.0%       12.0%  —                      1.1      1.1   
+stairs     66   9.5%        22.7%  —                      1.0      2.3   
 
 === method=exact · k=2 ===
 mean relative error · group × size level (n)
@@ -229,29 +379,29 @@ Spearman k_zero–error: 0.61  (random 0.85 · families 0.76 · realistic 0.42)
 
 group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
 ------------------  ---  ----------  -----  ---------------------  -------  ------
-reference · small   1    12.0%       12.0%  —                      1.0      1.0   
-synthetic · mini    117  10.8%       36.4%  29/29 ✓                0.7      6.1   
-synthetic · small   138  11.5%       29.3%  20/20 ✓                0.9      2.1   
-synthetic · medium  156  12.5%       40.5%  19/19 ✓                1.5      9.9   
-synthetic · large   192  14.9%       50.5%  20/20 ✓                2.6      18.9  
-TOTAL               604  12.7%       50.5%  88/88 ✓                1.6      18.9  
+reference · small   1    12.0%       12.0%  —                      1.2      1.2   
+synthetic · mini    117  10.8%       36.4%  29/29 ✓                1.1      2.8   
+synthetic · small   138  11.5%       29.3%  20/20 ✓                1.2      2.9   
+synthetic · medium  156  12.5%       40.5%  19/19 ✓                1.8      15.9  
+synthetic · large   192  14.9%       50.5%  20/20 ✓                2.4      7.5   
+TOTAL               604  12.7%       50.5%  88/88 ✓                1.7      15.9  
 
 group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
 ---------  ---  ----------  -----  ---------------------  -------  ------
-E          9    18.2%       31.2%  —                      0.6      1.5   
-H          12   10.3%       17.6%  —                      0.5      0.6   
-L          12   0.0%        0.0%   12/12 ✓                0.6      0.9   
-T          12   0.0%        0.0%   12/12 ✓                0.5      0.6   
-U          12   10.7%       20.0%  —                      0.5      0.6   
-Z          12   0.0%        0.0%   12/12 ✓                0.5      0.7   
-cross      12   11.4%       18.2%  —                      0.6      0.7   
-cut        144  12.2%       26.2%  5/5 ✓                  2.9      18.9  
-cutnotch   144  15.5%       33.3%  3/3 ✓                  2.0      11.6  
-free       66   11.1%       28.6%  8/8 ✓                  0.8      2.3   
-kzero      90   19.6%       50.5%  24/24 ✓                0.8      1.9   
-rect       12   0.0%        0.0%   12/12 ✓                0.3      0.4   
-reference  1    12.0%       12.0%  —                      1.0      1.0   
-stairs     66   9.5%        22.7%  —                      0.9      2.0   
+E          9    18.2%       31.2%  —                      1.0      1.4   
+H          12   10.3%       17.6%  —                      1.0      1.7   
+L          12   0.0%        0.0%   12/12 ✓                0.9      2.3   
+T          12   0.0%        0.0%   12/12 ✓                1.5      2.8   
+U          12   10.7%       20.0%  —                      1.0      1.5   
+Z          12   0.0%        0.0%   12/12 ✓                1.1      1.7   
+cross      12   11.4%       18.2%  —                      1.5      3.8   
+cut        144  12.2%       26.2%  5/5 ✓                  2.3      8.0   
+cutnotch   144  15.5%       33.3%  3/3 ✓                  2.3      15.9  
+free       66   11.1%       28.6%  8/8 ✓                  1.1      2.2   
+kzero      90   19.6%       50.5%  24/24 ✓                1.2      2.1   
+rect       12   0.0%        0.0%   12/12 ✓                0.6      0.9   
+reference  1    12.0%       12.0%  —                      1.2      1.2   
+stairs     66   9.5%        22.7%  —                      1.3      2.0   
 
 === method=greedy · k=2 ===
 mean relative error · group × size level (n)
@@ -265,29 +415,177 @@ Spearman k_zero–error: 0.57  (random 0.83 · families 0.61 · realistic 0.40)
 
 group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
 ------------------  ---  ----------  -----  ---------------------  -------  ------
-reference · small   1    16.0%       16.0%  —                      0.4      0.4   
-synthetic · mini    117  14.1%       40.0%  perfect 20/29          0.3      2.0   
-synthetic · small   138  15.3%       36.9%  perfect 14/20          0.4      1.2   
-synthetic · medium  156  16.0%       45.3%  perfect 17/19          0.9      5.8   
-synthetic · large   192  18.0%       60.0%  perfect 17/20          2.9      21.1  
-TOTAL               604  16.1%       60.0%  perfect 68/88          1.3      21.1  
+reference · small   1    16.0%       16.0%  —                      0.6      0.6   
+synthetic · mini    117  14.1%       40.0%  perfect 20/29          0.5      1.4   
+synthetic · small   138  15.3%       36.9%  perfect 14/20          0.6      1.3   
+synthetic · medium  156  16.0%       45.3%  perfect 17/19          1.1      4.5   
+synthetic · large   192  18.0%       60.0%  perfect 17/20          2.5      14.7  
+TOTAL               604  16.1%       60.0%  perfect 68/88          1.3      14.7  
 
 group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
 ---------  ---  ----------  -----  ---------------------  -------  ------
-E          9    19.8%       31.2%  —                      0.3      0.7   
-H          12   20.2%       31.2%  —                      0.2      0.3   
-L          12   2.3%        20.0%  perfect 10/12          0.3      0.8   
-T          12   1.7%        8.3%   perfect 9/12           0.3      0.4   
-U          12   15.0%       25.0%  —                      0.3      0.4   
-Z          12   6.5%        25.0%  perfect 6/12           0.3      0.4   
-cross      12   11.8%       18.2%  —                      0.3      0.3   
-cut        144  16.1%       31.0%  perfect 0/5            2.7      21.1  
-cutnotch   144  19.3%       40.2%  perfect 3/3            2.0      20.0  
-free       66   14.0%       31.9%  perfect 7/8            0.4      0.7   
-kzero      90   22.2%       60.0%  perfect 21/24          0.4      1.3   
-rect       12   0.0%        0.0%   perfect 12/12          0.2      0.2   
-reference  1    16.0%       16.0%  —                      0.4      0.4   
-stairs     66   12.5%       30.7%  —                      0.4      1.0   
+E          9    19.8%       31.2%  —                      0.5      0.7   
+H          12   20.2%       31.2%  —                      0.5      0.8   
+L          12   2.3%        20.0%  perfect 10/12          0.5      1.4   
+T          12   1.7%        8.3%   perfect 9/12           0.7      1.4   
+U          12   15.0%       25.0%  —                      0.6      0.8   
+Z          12   6.5%        25.0%  perfect 6/12           0.6      0.8   
+cross      12   11.8%       18.2%  —                      0.8      1.8   
+cut        144  16.1%       31.0%  perfect 0/5            2.1      14.7  
+cutnotch   144  19.3%       40.2%  perfect 3/3            2.1      13.0  
+free       66   14.0%       31.9%  perfect 7/8            0.5      1.0   
+kzero      90   22.2%       60.0%  perfect 21/24          0.6      1.6   
+rect       12   0.0%        0.0%   perfect 12/12          0.4      0.6   
+reference  1    16.0%       16.0%  —                      0.6      0.6   
+stairs     66   12.5%       30.7%  —                      0.6      1.3   
+
+=== method=milp · k=2 ===
+MILP: optimal 542 · too_large 62  (optimum proven in 542/604)
+mean relative error · group × size level (n)
+group      mini      small     medium    large   
+---------  --------  --------  --------  --------
+random     7% (18)   11% (30)  15% (42)  21% (66)
+families   8% (27)   8% (36)   6% (42)   8% (54) 
+realistic  13% (72)  13% (72)  14% (66)  4% (16) 
+reference  —         12% (1)   —         —       
+Spearman k_zero–error: 0.62  (random 0.85 · families 0.76 · realistic 0.33)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+------------------  ---  ----------  -----  ---------------------  -------  -------
+reference · small   1    12.0%       12.0%  —                      17.2     17.2   
+synthetic · mini    117  10.8%       36.4%  29/29 ✓                11.2     22.9   
+synthetic · small   138  11.5%       29.3%  20/20 ✓                85.9     796.3  
+synthetic · medium  150  12.2%       40.5%  19/19 ✓                2807.4   45825.8
+synthetic · large   136  14.0%       50.5%  20/20 ✓                710.3    45304.1
+TOTAL               542  12.1%       50.5%  88/88 ✓                979.5    45825.8
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+---------  ---  ----------  -----  ---------------------  -------  -------
+E          9    18.2%       31.2%  —                      11.4     18.2   
+H          12   10.3%       17.6%  —                      10.1     12.7   
+L          12   0.0%        0.0%   12/12 ✓                13.6     24.2   
+T          12   0.0%        0.0%   12/12 ✓                15.0     25.4   
+U          12   10.7%       20.0%  —                      12.5     15.1   
+Z          12   0.0%        0.0%   12/12 ✓                14.0     25.2   
+cross      12   11.4%       18.2%  —                      14.2     25.9   
+cut        110  11.0%       25.1%  5/5 ✓                  3017.9   45825.8
+cutnotch   116  14.5%       33.3%  3/3 ✓                  1536.9   37283.3
+free       66   11.1%       28.6%  8/8 ✓                  20.0     257.7  
+kzero      90   19.6%       50.5%  24/24 ✓                151.0    1771.0 
+rect       12   0.0%        0.0%   12/12 ✓                2.5      2.8    
+reference  1    12.0%       12.0%  —                      17.2     17.2   
+stairs     66   9.5%        22.7%  —                      70.3     533.3  
+
+=== method=milp-cpsat · k=2 ===
+MILP: optimal 542 · too_large 62  (optimum proven in 542/604)
+mean relative error · group × size level (n)
+group      mini      small     medium    large   
+---------  --------  --------  --------  --------
+random     7% (18)   11% (30)  15% (42)  21% (66)
+families   8% (27)   8% (36)   6% (42)   8% (54) 
+realistic  13% (72)  13% (72)  14% (66)  4% (16) 
+reference  —         12% (1)   —         —       
+Spearman k_zero–error: 0.62  (random 0.85 · families 0.76 · realistic 0.33)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+------------------  ---  ----------  -----  ---------------------  -------  -------
+reference · small   1    12.0%       12.0%  —                      19.9     19.9   
+synthetic · mini    117  10.8%       36.4%  29/29 ✓                15.2     113.4  
+synthetic · small   138  11.5%       29.3%  20/20 ✓                287.9    3172.2 
+synthetic · medium  150  12.2%       40.5%  19/19 ✓                3769.1   45281.2
+synthetic · large   136  14.0%       50.5%  20/20 ✓                1006.1   38828.2
+TOTAL               542  12.1%       50.5%  88/88 ✓                1372.2   45281.2
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+---------  ---  ----------  -----  ---------------------  -------  -------
+E          9    18.2%       31.2%  —                      26.5     152.9  
+H          12   10.3%       17.6%  —                      32.4     111.8  
+L          12   0.0%        0.0%   12/12 ✓                7.8      9.3    
+T          12   0.0%        0.0%   12/12 ✓                9.6      12.7   
+U          12   10.7%       20.0%  —                      42.9     164.7  
+Z          12   0.0%        0.0%   12/12 ✓                9.5      14.6   
+cross      12   11.4%       18.2%  —                      11.0     16.7   
+cut        110  11.0%       25.1%  5/5 ✓                  3742.1   45281.2
+cutnotch   116  14.5%       33.3%  3/3 ✓                  2436.0   36056.2
+free       66   11.1%       28.6%  8/8 ✓                  32.4     689.6  
+kzero      90   19.6%       50.5%  24/24 ✓                334.3    4234.4 
+rect       12   0.0%        0.0%   12/12 ✓                5.0      5.2    
+reference  1    12.0%       12.0%  —                      19.9     19.9   
+stairs     66   9.5%        22.7%  —                      236.5    2091.0 
+
+=== method=milp-reduce · k=2 ===
+MILP: optimal 545 · time_limit 1 · no_solution 14 · too_large 44  (optimum proven in 545/604)
+mean relative error · group × size level (n)
+group      mini      small     medium    large   
+---------  --------  --------  --------  --------
+random     7% (18)   11% (30)  15% (42)  21% (66)
+families   8% (27)   8% (36)   6% (42)   8% (54) 
+realistic  13% (72)  13% (72)  14% (67)  6% (19) 
+reference  —         12% (1)   —         —       
+Spearman k_zero–error: 0.61  (random 0.85 · families 0.76 · realistic 0.32)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+------------------  ---  ----------  -----  ---------------------  -------  -------
+reference · small   1    12.0%       12.0%  —                      12.9     12.9   
+synthetic · mini    117  10.8%       36.4%  29/29 ✓                12.4     24.0   
+synthetic · small   138  11.5%       29.3%  20/20 ✓                55.8     622.3  
+synthetic · medium  151  12.2%       40.5%  19/19 ✓                2409.2   37743.5
+synthetic · large   139  14.0%       50.5%  perfect 20/20          1592.6   62735.2
+TOTAL               546  12.2%       50.5%  perfect 88/88          1088.5   62735.2
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+---------  ---  ----------  -----  ---------------------  -------  -------
+E          9    18.2%       31.2%  —                      13.5     23.1   
+H          12   10.3%       17.6%  —                      11.8     14.2   
+L          12   0.0%        0.0%   12/12 ✓                15.3     20.2   
+T          12   0.0%        0.0%   12/12 ✓                16.0     25.9   
+U          12   10.7%       20.0%  —                      14.1     19.2   
+Z          12   0.0%        0.0%   12/12 ✓                16.3     24.8   
+cross      12   11.4%       18.2%  —                      17.4     32.3   
+cut        112  11.0%       25.1%  5/5 ✓                  3098.6   50214.5
+cutnotch   118  14.6%       33.3%  perfect 3/3            1983.7   62735.2
+free       66   11.1%       28.6%  8/8 ✓                  17.5     110.0  
+kzero      90   19.6%       50.5%  24/24 ✓                88.8     1268.0 
+rect       12   0.0%        0.0%   12/12 ✓                3.2      3.4    
+reference  1    12.0%       12.0%  —                      12.9     12.9   
+stairs     66   9.5%        22.7%  —                      42.4     273.2  
+
+=== method=milp-scip · k=2 ===
+MILP: optimal 541 · time_limit 1 · too_large 62  (optimum proven in 541/604)
+mean relative error · group × size level (n)
+group      mini      small     medium    large   
+---------  --------  --------  --------  --------
+random     7% (18)   11% (30)  15% (42)  21% (66)
+families   8% (27)   8% (36)   6% (42)   8% (54) 
+realistic  13% (72)  13% (72)  14% (66)  5% (16) 
+reference  —         12% (1)   —         —       
+Spearman k_zero–error: 0.62  (random 0.85 · families 0.76 · realistic 0.33)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max  
+------------------  ---  ----------  -----  ---------------------  -------  --------
+reference · small   1    12.0%       12.0%  —                      22.1     22.1    
+synthetic · mini    117  10.8%       36.4%  29/29 ✓                10.6     24.5    
+synthetic · small   138  11.5%       29.3%  20/20 ✓                57.8     508.7   
+synthetic · medium  150  12.2%       40.5%  19/19 ✓                2848.5   56628.2 
+synthetic · large   136  14.0%       50.5%  perfect 20/20          1140.8   102466.8
+TOTAL               542  12.2%       50.5%  perfect 88/88          1091.7   102466.8
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max  
+---------  ---  ----------  -----  ---------------------  -------  --------
+E          9    18.2%       31.2%  —                      9.3      10.5    
+H          12   10.3%       17.6%  —                      9.1      10.8    
+L          12   0.0%        0.0%   12/12 ✓                6.5      8.8     
+T          12   0.0%        0.0%   12/12 ✓                9.4      14.4    
+U          12   10.7%       20.0%  —                      8.4      11.1    
+Z          12   0.0%        0.0%   12/12 ✓                8.9      15.0    
+cross      12   11.4%       18.2%  —                      11.5     19.7    
+cut        110  11.1%       25.1%  perfect 5/5            3503.4   102466.8
+cutnotch   116  14.5%       33.3%  3/3 ✓                  1642.2   45031.9 
+free       66   11.1%       28.6%  8/8 ✓                  18.4     159.9   
+kzero      90   19.6%       50.5%  24/24 ✓                117.8    1652.6  
+rect       12   0.0%        0.0%   12/12 ✓                5.1      5.5     
+reference  1    12.0%       12.0%  —                      22.1     22.1    
+stairs     66   9.5%        22.7%  —                      48.3     355.6   
 
 === method=beam · k=3 ===
 mean relative error · group × size level (n)
@@ -301,29 +599,29 @@ Spearman k_zero–error: 0.80  (random 0.89 · families 0.86 · realistic 0.66)
 
 group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
 ------------------  ---  ----------  -----  ---------------------  -------  ------
-reference · small   1    8.0%        8.0%   —                      1.2      1.2   
-synthetic · mini    117  3.6%        22.2%  perfect 65/66          0.8      5.2   
-synthetic · small   138  6.0%        19.2%  perfect 42/43          1.1      6.4   
-synthetic · medium  156  7.4%        27.2%  perfect 40/41          2.7      15.6  
-synthetic · large   192  9.6%        42.9%  perfect 37/38          11.0     81.2  
-TOTAL               604  7.0%        42.9%  perfect 184/188        4.6      81.2  
+reference · small   1    8.0%        8.0%   —                      1.7      1.7   
+synthetic · mini    117  3.6%        22.2%  perfect 65/66          1.3      2.9   
+synthetic · small   138  6.0%        19.2%  perfect 42/43          1.5      3.1   
+synthetic · medium  156  7.4%        27.2%  perfect 40/41          3.5      95.6  
+synthetic · large   192  9.6%        42.9%  perfect 37/38          9.0      59.9  
+TOTAL               604  7.0%        42.9%  perfect 184/188        4.4      95.6  
 
 group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
 ---------  ---  ----------  -----  ---------------------  -------  ------
-E          9    9.6%        18.8%  —                      0.9      1.1   
-H          12   0.0%        0.0%   perfect 12/12          0.7      0.7   
-L          12   0.0%        0.0%   perfect 12/12          0.5      0.9   
-T          12   0.0%        0.0%   perfect 12/12          0.8      1.6   
-U          12   0.0%        0.0%   perfect 12/12          0.7      0.8   
-Z          12   0.0%        0.0%   perfect 12/12          0.6      0.7   
-cross      12   0.0%        0.0%   perfect 12/12          0.8      0.9   
-cut        144  7.9%        20.4%  perfect 16/16          9.5      81.2  
-cutnotch   144  9.3%        22.2%  perfect 13/14          7.7      71.9  
-free       66   4.4%        18.0%  perfect 26/26          1.0      2.5   
-kzero      90   12.1%       42.9%  perfect 33/36          1.1      3.6   
-rect       12   0.0%        0.0%   perfect 12/12          0.3      0.3   
-reference  1    8.0%        8.0%   —                      1.2      1.2   
-stairs     66   4.6%        15.5%  perfect 12/12          1.2      2.8   
+E          9    9.6%        18.8%  —                      1.2      1.5   
+H          12   0.0%        0.0%   perfect 12/12          1.1      1.3   
+L          12   0.0%        0.0%   perfect 12/12          0.8      1.0   
+T          12   0.0%        0.0%   perfect 12/12          1.2      1.5   
+U          12   0.0%        0.0%   perfect 12/12          1.3      2.8   
+Z          12   0.0%        0.0%   perfect 12/12          1.3      2.7   
+cross      12   0.0%        0.0%   perfect 12/12          1.8      3.8   
+cut        144  7.9%        20.4%  perfect 16/16          7.2      59.9  
+cutnotch   144  9.3%        22.2%  perfect 13/14          7.9      95.6  
+free       66   4.4%        18.0%  perfect 26/26          1.4      2.9   
+kzero      90   12.1%       42.9%  perfect 33/36          1.7      3.8   
+rect       12   0.0%        0.0%   perfect 12/12          0.5      0.5   
+reference  1    8.0%        8.0%   —                      1.7      1.7   
+stairs     66   4.6%        15.5%  perfect 12/12          1.7      3.0   
 
 === method=beam-plain · k=3 ===
 mean relative error · group × size level (n)
@@ -337,29 +635,29 @@ Spearman k_zero–error: 0.83  (random 0.89 · families 0.87 · realistic 0.73)
 
 group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
 ------------------  ---  ----------  -----  ---------------------  -------  ------
-reference · small   1    8.0%        8.0%   —                      1.0      1.0   
-synthetic · mini    117  3.7%        22.2%  perfect 65/66          0.7      4.3   
-synthetic · small   138  6.7%        22.6%  perfect 42/43          0.9      5.1   
-synthetic · medium  156  8.8%        40.1%  perfect 40/41          2.0      10.0  
-synthetic · large   192  11.2%       44.1%  perfect 37/38          7.1      57.9  
-TOTAL               604  8.1%        44.1%  perfect 184/188        3.1      57.9  
+reference · small   1    8.0%        8.0%   —                      1.2      1.2   
+synthetic · mini    117  3.7%        22.2%  perfect 65/66          0.8      1.5   
+synthetic · small   138  6.7%        22.6%  perfect 42/43          1.1      2.9   
+synthetic · medium  156  8.8%        40.1%  perfect 40/41          2.3      11.0  
+synthetic · large   192  11.2%       44.1%  perfect 37/38          7.1      52.6  
+TOTAL               604  8.1%        44.1%  perfect 184/188        3.3      52.6  
 
 group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
 ---------  ---  ----------  -----  ---------------------  -------  ------
-E          9    9.6%        18.8%  —                      0.7      0.8   
-H          12   0.0%        0.0%   perfect 12/12          0.5      0.6   
-L          12   0.0%        0.0%   perfect 12/12          0.5      0.8   
-T          12   0.0%        0.0%   perfect 12/12          0.6      1.0   
-U          12   0.0%        0.0%   perfect 12/12          0.6      0.7   
-Z          12   0.0%        0.0%   perfect 12/12          0.5      0.6   
-cross      12   0.0%        0.0%   perfect 12/12          0.6      0.7   
-cut        144  9.6%        26.1%  perfect 16/16          6.2      57.9  
-cutnotch   144  11.0%       36.5%  perfect 13/14          5.2      55.7  
-free       66   4.7%        18.0%  perfect 26/26          0.8      1.9   
-kzero      90   13.3%       44.1%  perfect 33/36          0.9      2.5   
-rect       12   0.0%        0.0%   perfect 12/12          0.2      0.3   
-reference  1    8.0%        8.0%   —                      1.0      1.0   
-stairs     66   4.9%        16.7%  perfect 12/12          0.9      2.0   
+E          9    9.6%        18.8%  —                      1.0      1.3   
+H          12   0.0%        0.0%   perfect 12/12          0.8      0.9   
+L          12   0.0%        0.0%   perfect 12/12          0.6      0.7   
+T          12   0.0%        0.0%   perfect 12/12          0.7      0.7   
+U          12   0.0%        0.0%   perfect 12/12          0.7      0.7   
+Z          12   0.0%        0.0%   perfect 12/12          0.6      0.7   
+cross      12   0.0%        0.0%   perfect 12/12          0.8      0.9   
+cut        144  9.6%        26.1%  perfect 16/16          6.0      52.6  
+cutnotch   144  11.0%       36.5%  perfect 13/14          5.6      44.6  
+free       66   4.7%        18.0%  perfect 26/26          0.9      1.6   
+kzero      90   13.3%       44.1%  perfect 33/36          1.2      3.2   
+rect       12   0.0%        0.0%   perfect 12/12          0.4      0.5   
+reference  1    8.0%        8.0%   —                      1.2      1.2   
+stairs     66   4.9%        16.7%  perfect 12/12          1.2      2.7   
 
 === method=exact · k=3 ===
 mean relative error · group × size level (n)
@@ -373,29 +671,29 @@ Spearman k_zero–error: 0.80  (random 0.90 · families 0.86 · realistic 0.64)
 
 group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
 ------------------  ---  ----------  -----  ---------------------  -------  ------
-reference · small   1    8.0%        8.0%   —                      3.7      3.7   
-synthetic · mini    117  3.4%        22.2%  66/66 ✓                2.3      14.6  
-synthetic · small   138  5.8%        19.0%  43/43 ✓                3.4      13.4  
-synthetic · medium  156  7.0%        26.3%  41/41 ✓                5.9      34.4  
-synthetic · large   192  9.0%        39.7%  38/38 ✓                10.3     81.1  
-TOTAL               604  6.7%        39.7%  188/188 ✓              6.0      81.1  
+reference · small   1    8.0%        8.0%   —                      5.2      5.2   
+synthetic · mini    117  3.4%        22.2%  66/66 ✓                3.3      13.6  
+synthetic · small   138  5.8%        19.0%  43/43 ✓                4.3      11.0  
+synthetic · medium  156  7.0%        26.3%  41/41 ✓                6.6      16.1  
+synthetic · large   192  9.0%        39.7%  38/38 ✓                9.4      30.0  
+TOTAL               604  6.7%        39.7%  188/188 ✓              6.3      30.0  
 
 group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
 ---------  ---  ----------  -----  ---------------------  -------  ------
-E          9    8.9%        16.0%  —                      2.2      2.9   
-H          12   0.0%        0.0%   12/12 ✓                1.6      1.6   
-L          12   0.0%        0.0%   12/12 ✓                1.4      2.7   
-T          12   0.0%        0.0%   12/12 ✓                2.0      3.7   
-U          12   0.0%        0.0%   12/12 ✓                1.6      2.1   
-Z          12   0.0%        0.0%   12/12 ✓                1.5      1.8   
-cross      12   0.0%        0.0%   12/12 ✓                1.8      2.1   
-cut        144  7.5%        18.7%  16/16 ✓                11.1     81.1  
-cutnotch   144  8.8%        22.2%  14/14 ✓                8.4      44.4  
-free       66   4.3%        18.0%  26/26 ✓                2.7      5.3   
-kzero      90   11.0%       39.7%  36/36 ✓                3.2      8.2   
-rect       12   0.0%        0.0%   12/12 ✓                0.6      0.7   
-reference  1    8.0%        8.0%   —                      3.7      3.7   
-stairs     66   4.6%        15.5%  12/12 ✓                3.4      7.4   
+E          9    8.9%        16.0%  —                      3.2      4.6   
+H          12   0.0%        0.0%   12/12 ✓                2.7      3.3   
+L          12   0.0%        0.0%   12/12 ✓                1.8      2.6   
+T          12   0.0%        0.0%   12/12 ✓                3.1      7.8   
+U          12   0.0%        0.0%   12/12 ✓                2.6      4.4   
+Z          12   0.0%        0.0%   12/12 ✓                3.1      6.0   
+cross      12   0.0%        0.0%   12/12 ✓                4.6      8.9   
+cut        144  7.5%        18.7%  16/16 ✓                9.1      29.6  
+cutnotch   144  8.8%        22.2%  14/14 ✓                8.8      30.0  
+free       66   4.3%        18.0%  26/26 ✓                4.1      10.6  
+kzero      90   11.0%       39.7%  36/36 ✓                4.4      10.1  
+rect       12   0.0%        0.0%   12/12 ✓                1.1      1.1   
+reference  1    8.0%        8.0%   —                      5.2      5.2   
+stairs     66   4.6%        15.5%  12/12 ✓                4.7      9.8   
 
 === method=greedy · k=3 ===
 mean relative error · group × size level (n)
@@ -409,50 +707,812 @@ Spearman k_zero–error: 0.59  (random 0.79 · families 0.56 · realistic 0.44)
 
 group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
 ------------------  ---  ----------  -----  ---------------------  -------  ------
-reference · small   1    12.0%       12.0%  —                      0.7      0.7   
-synthetic · mini    117  10.8%       33.3%  perfect 27/66          0.4      2.3   
-synthetic · small   138  11.7%       33.0%  perfect 26/43          0.6      3.2   
-synthetic · medium  156  12.1%       41.9%  perfect 27/41          1.3      5.5   
-synthetic · large   192  14.4%       55.3%  perfect 22/38          4.2      25.4  
-TOTAL               604  12.5%       55.3%  perfect 102/188        1.9      25.4  
+reference · small   1    12.0%       12.0%  —                      1.0      1.0   
+synthetic · mini    117  10.8%       33.3%  perfect 27/66          0.7      1.5   
+synthetic · small   138  11.7%       33.0%  perfect 26/43          0.8      1.7   
+synthetic · medium  156  12.1%       41.9%  perfect 27/41          1.4      5.5   
+synthetic · large   192  14.4%       55.3%  perfect 22/38          3.4      19.4  
+TOTAL               604  12.5%       55.3%  perfect 102/188        1.8      19.4  
 
 group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
 ---------  ---  ----------  -----  ---------------------  -------  ------
-E          9    14.1%       25.0%  —                      0.4      0.5   
-H          12   18.0%       31.2%  perfect 2/12           0.3      0.3   
-L          12   2.3%        20.0%  perfect 10/12          0.4      0.6   
-T          12   0.4%        4.3%   perfect 11/12          0.4      0.9   
-U          12   13.0%       25.0%  perfect 3/12           0.3      0.4   
-Z          12   6.5%        25.0%  perfect 6/12           0.3      0.4   
-cross      12   0.0%        0.0%   perfect 12/12          0.4      0.4   
-cut        144  13.6%       27.2%  perfect 0/16           3.8      25.4  
-cutnotch   144  15.3%       33.3%  perfect 5/14           3.0      23.2  
-free       66   9.6%        28.4%  perfect 12/26          0.5      1.4   
-kzero      90   16.9%       55.3%  perfect 23/36          0.6      1.7   
-rect       12   0.0%        0.0%   perfect 12/12          0.2      0.4   
-reference  1    12.0%       12.0%  —                      0.7      0.7   
-stairs     66   9.1%        30.2%  perfect 6/12           0.6      1.4   
+E          9    14.1%       25.0%  —                      0.6      0.7   
+H          12   18.0%       31.2%  perfect 2/12           0.5      0.7   
+L          12   2.3%        20.0%  perfect 10/12          0.5      0.7   
+T          12   0.4%        4.3%   perfect 11/12          0.7      1.1   
+U          12   13.0%       25.0%  perfect 3/12           0.7      1.5   
+Z          12   6.5%        25.0%  perfect 6/12           0.7      1.2   
+cross      12   0.0%        0.0%   perfect 12/12          0.9      1.7   
+cut        144  13.6%       27.2%  perfect 0/16           2.9      18.3  
+cutnotch   144  15.3%       33.3%  perfect 5/14           2.8      19.4  
+free       66   9.6%        28.4%  perfect 12/26          0.8      1.7   
+kzero      90   16.9%       55.3%  perfect 23/36          0.9      2.0   
+rect       12   0.0%        0.0%   perfect 12/12          0.4      0.4   
+reference  1    12.0%       12.0%  —                      1.0      1.0   
+stairs     66   9.1%        30.2%  perfect 6/12           0.9      1.4   
 
-=== comparison · k=1 (ties: 604) ===
+=== method=milp · k=3 ===
+MILP: optimal 542 · too_large 62  (optimum proven in 542/604)
+mean relative error · group × size level (n)
+group      mini     small    medium   large   
+---------  -------  -------  -------  --------
+random     1% (18)  3% (30)  7% (42)  13% (66)
+families   1% (27)  3% (36)  2% (42)  3% (54) 
+realistic  5% (72)  8% (72)  9% (66)  2% (16) 
+reference  —        8% (1)   —        —       
+Spearman k_zero–error: 0.81  (random 0.90 · families 0.86 · realistic 0.59)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+------------------  ---  ----------  -----  ---------------------  -------  -------
+reference · small   1    8.0%        8.0%   —                      39.4     39.4   
+synthetic · mini    117  3.4%        22.2%  66/66 ✓                12.5     33.1   
+synthetic · small   138  5.8%        19.0%  43/43 ✓                90.7     1011.3 
+synthetic · medium  150  6.7%        26.3%  41/41 ✓                2858.0   46020.6
+synthetic · large   136  7.8%        39.7%  38/38 ✓                731.4    44694.0
+TOTAL               542  6.0%        39.7%  188/188 ✓              1000.3   46020.6
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+---------  ---  ----------  -----  ---------------------  -------  -------
+E          9    8.9%        16.0%  —                      15.8     25.7   
+H          12   0.0%        0.0%   12/12 ✓                10.9     14.0   
+L          12   0.0%        0.0%   12/12 ✓                14.1     17.2   
+T          12   0.0%        0.0%   12/12 ✓                14.1     18.6   
+U          12   0.0%        0.0%   12/12 ✓                12.5     16.7   
+Z          12   0.0%        0.0%   12/12 ✓                14.4     19.8   
+cross      12   0.0%        0.0%   12/12 ✓                14.4     18.6   
+cut        110  6.4%        18.0%  16/16 ✓                3018.6   46020.6
+cutnotch   116  7.7%        22.2%  14/14 ✓                1601.5   37125.3
+free       66   4.3%        18.0%  26/26 ✓                23.7     257.7  
+kzero      90   11.0%       39.7%  36/36 ✓                187.6    3526.9 
+rect       12   0.0%        0.0%   12/12 ✓                2.5      2.6    
+reference  1    8.0%        8.0%   —                      39.4     39.4   
+stairs     66   4.6%        15.5%  12/12 ✓                71.8     533.3  
+
+=== method=milp-cpsat · k=3 ===
+MILP: optimal 542 · too_large 62  (optimum proven in 542/604)
+mean relative error · group × size level (n)
+group      mini     small    medium   large   
+---------  -------  -------  -------  --------
+random     1% (18)  3% (30)  7% (42)  13% (66)
+families   1% (27)  3% (36)  2% (42)  3% (54) 
+realistic  5% (72)  8% (72)  9% (66)  2% (16) 
+reference  —        8% (1)   —        —       
+Spearman k_zero–error: 0.81  (random 0.90 · families 0.86 · realistic 0.59)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+------------------  ---  ----------  -----  ---------------------  -------  -------
+reference · small   1    8.0%        8.0%   —                      19.0     19.0   
+synthetic · mini    117  3.4%        22.2%  66/66 ✓                12.6     102.0  
+synthetic · small   138  5.8%        19.0%  43/43 ✓                268.4    2662.8 
+synthetic · medium  150  6.7%        26.3%  41/41 ✓                3593.4   41607.8
+synthetic · large   136  7.8%        39.7%  38/38 ✓                939.0    37299.1
+TOTAL               542  6.0%        39.7%  188/188 ✓              1301.2   41607.8
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+---------  ---  ----------  -----  ---------------------  -------  -------
+E          9    8.9%        16.0%  —                      51.2     190.0  
+H          12   0.0%        0.0%   12/12 ✓                10.0     11.3   
+L          12   0.0%        0.0%   12/12 ✓                6.4      9.4    
+T          12   0.0%        0.0%   12/12 ✓                9.0      10.8   
+U          12   0.0%        0.0%   12/12 ✓                9.7      11.7   
+Z          12   0.0%        0.0%   12/12 ✓                10.4     24.8   
+cross      12   0.0%        0.0%   12/12 ✓                10.7     13.7   
+cut        110  6.4%        18.0%  16/16 ✓                3569.4   41607.8
+cutnotch   116  7.7%        22.2%  14/14 ✓                2310.2   31716.8
+free       66   4.3%        18.0%  26/26 ✓                33.2     602.3  
+kzero      90   11.0%       39.7%  36/36 ✓                300.9    3870.0 
+rect       12   0.0%        0.0%   12/12 ✓                5.0      5.3    
+reference  1    8.0%        8.0%   —                      19.0     19.0   
+stairs     66   4.6%        15.5%  12/12 ✓                214.2    1867.3 
+
+=== method=milp-reduce · k=3 ===
+MILP: optimal 545 · time_limit 1 · no_solution 14 · too_large 44  (optimum proven in 545/604)
+mean relative error · group × size level (n)
+group      mini     small    medium   large   
+---------  -------  -------  -------  --------
+random     1% (18)  3% (30)  7% (42)  13% (66)
+families   1% (27)  3% (36)  2% (42)  3% (54) 
+realistic  5% (72)  8% (72)  9% (67)  4% (19) 
+reference  —        8% (1)   —        —       
+Spearman k_zero–error: 0.80  (random 0.90 · families 0.86 · realistic 0.59)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+------------------  ---  ----------  -----  ---------------------  -------  -------
+reference · small   1    8.0%        8.0%   —                      33.1     33.1   
+synthetic · mini    117  3.4%        22.2%  66/66 ✓                12.8     35.7   
+synthetic · small   138  5.8%        19.0%  43/43 ✓                59.9     762.8  
+synthetic · medium  151  6.7%        26.3%  41/41 ✓                2472.9   38716.3
+synthetic · large   139  7.9%        39.7%  perfect 38/38          1628.3   64322.2
+TOTAL               546  6.1%        39.7%  perfect 188/188        1116.4   64322.2
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+---------  ---  ----------  -----  ---------------------  -------  -------
+E          9    8.9%        16.0%  —                      15.6     24.1   
+H          12   0.0%        0.0%   12/12 ✓                12.0     13.5   
+L          12   0.0%        0.0%   12/12 ✓                15.3     21.8   
+T          12   0.0%        0.0%   12/12 ✓                16.6     26.3   
+U          12   0.0%        0.0%   12/12 ✓                14.8     20.4   
+Z          12   0.0%        0.0%   12/12 ✓                18.1     29.5   
+cross      12   0.0%        0.0%   12/12 ✓                15.2     19.5   
+cut        112  6.4%        18.0%  16/16 ✓                3107.9   50402.9
+cutnotch   118  7.9%        27.5%  perfect 14/14          2074.3   64322.2
+free       66   4.3%        18.0%  26/26 ✓                19.9     110.2  
+kzero      90   11.0%       39.7%  36/36 ✓                124.2    3037.8 
+rect       12   0.0%        0.0%   12/12 ✓                3.2      4.4    
+reference  1    8.0%        8.0%   —                      33.1     33.1   
+stairs     66   4.6%        15.5%  12/12 ✓                43.6     280.2  
+
+=== method=milp-scip · k=3 ===
+MILP: optimal 541 · time_limit 1 · too_large 62  (optimum proven in 541/604)
+mean relative error · group × size level (n)
+group      mini     small    medium   large   
+---------  -------  -------  -------  --------
+random     1% (18)  3% (30)  7% (42)  13% (66)
+families   1% (27)  3% (36)  2% (42)  3% (54) 
+realistic  5% (72)  8% (72)  9% (66)  3% (16) 
+reference  —        8% (1)   —        —       
+Spearman k_zero–error: 0.81  (random 0.90 · families 0.86 · realistic 0.60)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max  
+------------------  ---  ----------  -----  ---------------------  -------  --------
+reference · small   1    8.0%        8.0%   —                      20.3     20.3    
+synthetic · mini    117  3.4%        22.2%  66/66 ✓                11.2     29.2    
+synthetic · small   138  5.8%        19.0%  43/43 ✓                59.3     507.1   
+synthetic · medium  150  6.7%        26.3%  41/41 ✓                2868.1   54322.1 
+synthetic · large   136  7.9%        39.7%  perfect 38/38          1135.3   103674.7
+TOTAL               542  6.0%        39.7%  perfect 188/188        1096.2   103674.7
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max  
+---------  ---  ----------  -----  ---------------------  -------  --------
+E          9    8.9%        16.0%  —                      9.6      11.3    
+H          12   0.0%        0.0%   12/12 ✓                9.1      11.1    
+L          12   0.0%        0.0%   12/12 ✓                5.9      10.2    
+T          12   0.0%        0.0%   12/12 ✓                8.7      11.9    
+U          12   0.0%        0.0%   12/12 ✓                8.1      10.0    
+Z          12   0.0%        0.0%   12/12 ✓                8.7      11.6    
+cross      12   0.0%        0.0%   12/12 ✓                11.0     15.6    
+cut        110  6.5%        18.0%  perfect 16/16          3487.2   103674.7
+cutnotch   116  7.7%        22.2%  14/14 ✓                1676.1   47706.1 
+free       66   4.3%        18.0%  26/26 ✓                18.6     157.1   
+kzero      90   11.0%       39.7%  36/36 ✓                121.9    1840.3  
+rect       12   0.0%        0.0%   12/12 ✓                5.1      5.4     
+reference  1    8.0%        8.0%   —                      20.3     20.3    
+stairs     66   4.6%        15.5%  12/12 ✓                47.5     325.2   
+
+=== method=beam · k=4 ===
+mean relative error · group × size level (n)
+group      mini     small    medium   large   
+---------  -------  -------  -------  --------
+random     1% (18)  2% (30)  5% (42)  10% (66)
+families   0% (27)  1% (36)  1% (42)  2% (54) 
+realistic  2% (72)  6% (72)  8% (72)  9% (72) 
+reference  —        4% (1)   —        —       
+Spearman k_zero–error: 0.84  (random 0.89 · families 0.80 · realistic 0.76)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+------------------  ---  ----------  -----  ---------------------  -------  ------
+reference · small   1    4.0%        4.0%   —                      2.0      2.0   
+synthetic · mini    117  1.4%        11.1%  perfect 90/106         1.5      4.5   
+synthetic · small   138  3.9%        15.6%  perfect 56/63          2.0      6.8   
+synthetic · medium  156  5.4%        21.1%  perfect 46/52          3.8      37.3  
+synthetic · large   192  7.2%        37.7%  perfect 45/49          10.1     70.4  
+TOTAL               604  4.9%        37.7%  perfect 237/270        4.9      70.4  
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+---------  ---  ----------  -----  ---------------------  -------  ------
+E          9    4.7%        12.5%  perfect 2/9            1.6      2.2   
+H          12   0.0%        0.0%   perfect 12/12          1.6      2.7   
+L          12   0.0%        0.0%   perfect 12/12          0.8      2.1   
+T          12   0.0%        0.0%   perfect 12/12          2.1      4.5   
+U          12   0.0%        0.0%   perfect 12/12          1.7      3.4   
+Z          12   0.0%        0.0%   perfect 12/12          1.3      2.6   
+cross      12   0.0%        0.0%   perfect 12/12          2.3      4.4   
+cut        144  6.0%        17.3%  perfect 26/38          8.5      70.4  
+cutnotch   144  6.7%        18.8%  perfect 29/34          8.2      61.3  
+free       66   2.1%        12.7%  perfect 31/33          1.8      6.8   
+kzero      90   8.7%        37.7%  perfect 41/48          2.0      4.8   
+rect       12   0.0%        0.0%   perfect 12/12          0.5      0.5   
+reference  1    4.0%        4.0%   —                      2.0      2.0   
+stairs     66   2.2%        9.0%   perfect 24/24          2.3      8.5   
+
+=== method=beam-plain · k=4 ===
+mean relative error · group × size level (n)
+group      mini     small    medium    large   
+---------  -------  -------  --------  --------
+random     2% (18)  2% (30)  6% (42)   12% (66)
+families   0% (27)  1% (36)  2% (42)   2% (54) 
+realistic  2% (72)  8% (72)  11% (72)  12% (72)
+reference  —        4% (1)   —         —       
+Spearman k_zero–error: 0.86  (random 0.88 · families 0.80 · realistic 0.82)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+------------------  ---  ----------  -----  ---------------------  -------  ------
+reference · small   1    4.0%        4.0%   —                      1.3      1.3   
+synthetic · mini    117  1.8%        11.8%  perfect 85/106         0.9      1.6   
+synthetic · small   138  4.9%        21.4%  perfect 49/63          1.2      3.0   
+synthetic · medium  156  7.2%        37.5%  perfect 45/52          2.4      10.8  
+synthetic · large   192  9.3%        42.4%  perfect 44/49          7.1      52.8  
+TOTAL               604  6.3%        42.4%  perfect 223/270        3.4      52.8  
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+---------  ---  ----------  -----  ---------------------  -------  ------
+E          9    6.0%        18.8%  perfect 1/9            1.0      1.5   
+H          12   0.0%        0.0%   perfect 12/12          0.9      1.0   
+L          12   0.0%        0.0%   perfect 12/12          0.6      0.7   
+T          12   0.0%        0.0%   perfect 12/12          0.7      0.8   
+U          12   0.0%        0.0%   perfect 12/12          0.7      0.8   
+Z          12   0.0%        0.0%   perfect 12/12          0.6      0.7   
+cross      12   0.0%        0.0%   perfect 12/12          0.9      1.1   
+cut        144  8.1%        22.3%  perfect 22/38          6.0      52.8  
+cutnotch   144  8.6%        34.7%  perfect 24/34          5.7      45.3  
+free       66   3.0%        13.1%  perfect 30/33          1.0      2.0   
+kzero      90   10.6%       42.4%  perfect 38/48          1.3      3.1   
+rect       12   0.0%        0.0%   perfect 12/12          0.4      0.5   
+reference  1    4.0%        4.0%   —                      1.3      1.3   
+stairs     66   2.9%        10.3%  perfect 24/24          1.3      2.6   
+
+=== method=greedy · k=4 ===
+mean relative error · group × size level (n)
+group      mini      small     medium    large   
+---------  --------  --------  --------  --------
+random     8% (18)   7% (30)   11% (42)  16% (66)
+families   8% (27)   8% (36)   5% (42)   7% (54) 
+realistic  11% (72)  13% (72)  14% (72)  14% (72)
+reference  —         12% (1)   —         —       
+Spearman k_zero–error: 0.56  (random 0.74 · families 0.53 · realistic 0.43)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+------------------  ---  ----------  -----  ---------------------  -------  ------
+reference · small   1    12.0%       12.0%  —                      1.1      1.1   
+synthetic · mini    117  10.0%       33.3%  perfect 28/106         0.7      1.8   
+synthetic · small   138  10.4%       32.1%  perfect 29/63          1.0      3.1   
+synthetic · medium  156  10.7%       41.9%  perfect 29/52          2.1      9.0   
+synthetic · large   192  12.8%       51.8%  perfect 25/49          4.9      39.5  
+TOTAL               604  11.2%       51.8%  perfect 111/270        2.5      39.5  
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+---------  ---  ----------  -----  ---------------------  -------  ------
+E          9    11.5%       25.0%  perfect 2/9            0.6      0.8   
+H          12   18.0%       31.2%  perfect 2/12           0.6      0.8   
+L          12   2.3%        20.0%  perfect 10/12          0.5      1.0   
+T          12   0.4%        4.3%   perfect 11/12          1.0      1.8   
+U          12   13.0%       25.0%  perfect 3/12           0.6      1.2   
+Z          12   6.5%        25.0%  perfect 6/12           0.7      1.4   
+cross      12   0.0%        0.0%   perfect 12/12          1.0      1.6   
+cut        144  12.6%       26.3%  perfect 0/38           4.2      32.7  
+cutnotch   144  13.3%       33.3%  perfect 6/34           4.2      39.5  
+free       66   8.4%        28.4%  perfect 13/33          0.9      3.6   
+kzero      90   14.8%       51.8%  perfect 28/48          1.0      3.6   
+rect       12   0.0%        0.0%   perfect 12/12          0.4      0.5   
+reference  1    12.0%       12.0%  —                      1.1      1.1   
+stairs     66   8.2%        30.2%  perfect 6/24           1.1      4.1   
+
+=== method=milp · k=4 ===
+MILP: optimal 542 · too_large 62  (optimum proven in 542/604)
+mean relative error · group × size level (n)
+group      mini     small    medium   large  
+---------  -------  -------  -------  -------
+random     0% (18)  1% (30)  3% (42)  8% (66)
+families   0% (27)  1% (36)  1% (42)  2% (54)
+realistic  1% (72)  5% (72)  7% (66)  1% (16)
+reference  —        4% (1)   —        —      
+Spearman k_zero–error: 0.87  (random 0.90 · families 0.79 · realistic 0.80)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+------------------  ---  ----------  -----  ---------------------  -------  -------
+reference · small   1    4.0%        4.0%   —                      17.8     17.8   
+synthetic · mini    117  0.5%        11.1%  106/106 ✓              12.7     44.6   
+synthetic · small   138  3.2%        14.4%  63/63 ✓                94.5     801.3  
+synthetic · medium  150  4.1%        19.8%  52/52 ✓                2847.9   46367.1
+synthetic · large   136  4.5%        30.9%  49/49 ✓                710.9    44414.8
+TOTAL               542  3.2%        30.9%  270/270 ✓              993.4    46367.1
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+---------  ---  ----------  -----  ---------------------  -------  -------
+E          9    0.0%        0.0%   9/9 ✓                  10.6     11.5   
+H          12   0.0%        0.0%   12/12 ✓                11.3     12.8   
+L          12   0.0%        0.0%   12/12 ✓                14.9     21.1   
+T          12   0.0%        0.0%   12/12 ✓                15.3     25.6   
+U          12   0.0%        0.0%   12/12 ✓                13.4     16.7   
+Z          12   0.0%        0.0%   12/12 ✓                15.3     21.8   
+cross      12   0.0%        0.0%   12/12 ✓                15.2     22.2   
+cut        110  3.8%        14.5%  38/38 ✓                3034.9   46367.1
+cutnotch   116  4.3%        16.4%  34/34 ✓                1576.2   37180.5
+free       66   1.6%        12.7%  33/33 ✓                22.7     258.6  
+kzero      90   6.3%        30.9%  48/48 ✓                157.4    1758.6 
+rect       12   0.0%        0.0%   12/12 ✓                2.5      2.8    
+reference  1    4.0%        4.0%   —                      17.8     17.8   
+stairs     66   2.2%        9.0%   24/24 ✓                74.4     545.8  
+
+=== method=milp-cpsat · k=4 ===
+MILP: optimal 542 · too_large 62  (optimum proven in 542/604)
+mean relative error · group × size level (n)
+group      mini     small    medium   large  
+---------  -------  -------  -------  -------
+random     0% (18)  1% (30)  3% (42)  8% (66)
+families   0% (27)  1% (36)  1% (42)  2% (54)
+realistic  1% (72)  5% (72)  7% (66)  1% (16)
+reference  —        4% (1)   —        —      
+Spearman k_zero–error: 0.87  (random 0.90 · families 0.79 · realistic 0.80)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+------------------  ---  ----------  -----  ---------------------  -------  -------
+reference · small   1    4.0%        4.0%   —                      19.8     19.8   
+synthetic · mini    117  0.5%        11.1%  106/106 ✓              11.1     35.4   
+synthetic · small   138  3.2%        14.4%  63/63 ✓                264.9    2903.2 
+synthetic · medium  150  4.1%        19.8%  52/52 ✓                3596.8   41290.2
+synthetic · large   136  4.5%        30.9%  49/49 ✓                958.9    38129.6
+TOTAL               542  3.2%        30.9%  270/270 ✓              1305.9   41290.2
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+---------  ---  ----------  -----  ---------------------  -------  -------
+E          9    0.0%        0.0%   9/9 ✓                  10.4     13.3   
+H          12   0.0%        0.0%   12/12 ✓                11.2     27.2   
+L          12   0.0%        0.0%   12/12 ✓                7.1      16.3   
+T          12   0.0%        0.0%   12/12 ✓                7.3      10.7   
+U          12   0.0%        0.0%   12/12 ✓                9.2      10.9   
+Z          12   0.0%        0.0%   12/12 ✓                7.2      8.4    
+cross      12   0.0%        0.0%   12/12 ✓                11.6     21.6   
+cut        110  3.8%        14.5%  38/38 ✓                3598.2   41290.2
+cutnotch   116  4.3%        16.4%  34/34 ✓                2315.4   32745.2
+free       66   1.6%        12.7%  33/33 ✓                34.3     625.3  
+kzero      90   6.3%        30.9%  48/48 ✓                296.0    3833.6 
+rect       12   0.0%        0.0%   12/12 ✓                4.8      5.1    
+reference  1    4.0%        4.0%   —                      19.8     19.8   
+stairs     66   2.2%        9.0%   24/24 ✓                207.7    1848.7 
+
+=== method=milp-reduce · k=4 ===
+MILP: optimal 545 · time_limit 2 · no_solution 13 · too_large 44  (optimum proven in 545/604)
+mean relative error · group × size level (n)
+group      mini     small    medium   large  
+---------  -------  -------  -------  -------
+random     0% (18)  1% (30)  3% (42)  8% (66)
+families   0% (27)  1% (36)  1% (42)  2% (54)
+realistic  1% (72)  5% (72)  7% (67)  5% (20)
+reference  —        4% (1)   —        —      
+Spearman k_zero–error: 0.87  (random 0.90 · families 0.79 · realistic 0.80)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+------------------  ---  ----------  -----  ---------------------  -------  -------
+reference · small   1    4.0%        4.0%   —                      12.5     12.5   
+synthetic · mini    117  0.5%        11.1%  106/106 ✓              12.6     45.1   
+synthetic · small   138  3.2%        14.4%  63/63 ✓                62.3     624.1  
+synthetic · medium  151  4.1%        19.8%  52/52 ✓                2458.4   38463.3
+synthetic · large   140  4.9%        31.5%  perfect 49/49          2065.6   63827.9
+TOTAL               547  3.3%        31.5%  perfect 270/270        1225.8   63827.9
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+---------  ---  ----------  -----  ---------------------  -------  -------
+E          9    0.0%        0.0%   9/9 ✓                  11.8     13.7   
+H          12   0.0%        0.0%   12/12 ✓                11.5     13.7   
+L          12   0.0%        0.0%   12/12 ✓                15.4     24.0   
+T          12   0.0%        0.0%   12/12 ✓                14.8     19.6   
+U          12   0.0%        0.0%   12/12 ✓                14.3     20.0   
+Z          12   0.0%        0.0%   12/12 ✓                15.7     18.6   
+cross      12   0.0%        0.0%   12/12 ✓                15.7     29.2   
+cut        113  4.1%        31.5%  perfect 38/38          3691.9   63827.9
+cutnotch   118  4.5%        27.5%  perfect 34/34          2029.8   62874.3
+free       66   1.6%        12.7%  33/33 ✓                18.3     111.4  
+kzero      90   6.3%        30.9%  48/48 ✓                94.4     1377.6 
+rect       12   0.0%        0.0%   12/12 ✓                3.2      3.9    
+reference  1    4.0%        4.0%   —                      12.5     12.5   
+stairs     66   2.2%        9.0%   24/24 ✓                43.6     282.1  
+
+=== method=milp-scip · k=4 ===
+MILP: optimal 541 · time_limit 1 · too_large 62  (optimum proven in 541/604)
+mean relative error · group × size level (n)
+group      mini     small    medium   large  
+---------  -------  -------  -------  -------
+random     0% (18)  1% (30)  3% (42)  8% (66)
+families   0% (27)  1% (36)  1% (42)  2% (54)
+realistic  1% (72)  5% (72)  7% (66)  2% (16)
+reference  —        4% (1)   —        —      
+Spearman k_zero–error: 0.87  (random 0.90 · families 0.79 · realistic 0.81)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max  
+------------------  ---  ----------  -----  ---------------------  -------  --------
+reference · small   1    4.0%        4.0%   —                      20.1     20.1    
+synthetic · mini    117  0.5%        11.1%  106/106 ✓              11.5     28.8    
+synthetic · small   138  3.2%        14.4%  63/63 ✓                62.8     511.1   
+synthetic · medium  150  4.1%        19.8%  52/52 ✓                2828.8   52481.2 
+synthetic · large   136  4.6%        30.9%  perfect 49/49          1153.2   100965.3
+TOTAL               542  3.2%        30.9%  perfect 270/270        1090.7   100965.3
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max  
+---------  ---  ----------  -----  ---------------------  -------  --------
+E          9    0.0%        0.0%   9/9 ✓                  9.8      11.8    
+H          12   0.0%        0.0%   12/12 ✓                9.5      11.0    
+L          12   0.0%        0.0%   12/12 ✓                6.2      9.2     
+T          12   0.0%        0.0%   12/12 ✓                7.5      11.8    
+U          12   0.0%        0.0%   12/12 ✓                9.1      10.8    
+Z          12   0.0%        0.0%   12/12 ✓                7.6      8.6     
+cross      12   0.0%        0.0%   12/12 ✓                13.9     24.1    
+cut        110  3.9%        14.5%  perfect 38/38          3482.6   100965.3
+cutnotch   116  4.3%        16.4%  34/34 ✓                1653.7   46131.7 
+free       66   1.6%        12.7%  33/33 ✓                18.7     159.1   
+kzero      90   6.3%        30.9%  48/48 ✓                122.7    1596.1  
+rect       12   0.0%        0.0%   12/12 ✓                5.1      5.3     
+reference  1    4.0%        4.0%   —                      20.1     20.1    
+stairs     66   2.2%        9.0%   24/24 ✓                48.3     320.4   
+
+=== method=beam · k=5 ===
+mean relative error · group × size level (n)
+group      mini     small    medium   large  
+---------  -------  -------  -------  -------
+random     1% (18)  1% (30)  4% (42)  8% (66)
+families   0% (27)  0% (36)  1% (42)  1% (54)
+realistic  1% (72)  5% (72)  7% (72)  8% (72)
+reference  —        0% (1)   —        —      
+Spearman k_zero–error: 0.84  (random 0.85 · families 0.72 · realistic 0.80)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+------------------  ---  ----------  -----  ---------------------  -------  ------
+reference · small   1    0.0%        0.0%   perfect 1/1            2.8      2.8   
+synthetic · mini    117  0.9%        11.1%  perfect 99/117         1.5      4.5   
+synthetic · small   138  3.0%        13.0%  perfect 62/73          2.3      38.7  
+synthetic · medium  156  4.6%        19.6%  perfect 54/66          3.9      16.6  
+synthetic · large   192  6.1%        36.5%  perfect 52/61          10.7     86.8  
+TOTAL               604  4.0%        36.5%  perfect 268/318        5.2      86.8  
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+---------  ---  ----------  -----  ---------------------  -------  ------
+E          9    2.4%        8.3%   perfect 5/9            1.9      3.2   
+H          12   0.0%        0.0%   perfect 12/12          1.5      2.4   
+L          12   0.0%        0.0%   perfect 12/12          0.9      2.1   
+T          12   0.0%        0.0%   perfect 12/12          1.3      2.3   
+U          12   0.0%        0.0%   perfect 12/12          1.4      2.3   
+Z          12   0.0%        0.0%   perfect 12/12          1.2      1.7   
+cross      12   0.0%        0.0%   perfect 12/12          2.2      6.7   
+cut        144  5.1%        16.1%  perfect 29/44          8.7      71.8  
+cutnotch   144  5.5%        17.5%  perfect 35/46          9.1      86.8  
+free       66   1.4%        10.8%  perfect 39/44          1.8      5.0   
+kzero      90   7.5%        36.5%  perfect 42/57          2.2      7.6   
+rect       12   0.0%        0.0%   perfect 12/12          0.5      0.5   
+reference  1    0.0%        0.0%   perfect 1/1            2.8      2.8   
+stairs     66   1.1%        5.0%   perfect 33/33          2.3      5.1   
+
+=== method=beam-plain · k=5 ===
+mean relative error · group × size level (n)
+group      mini     small    medium    large   
+---------  -------  -------  --------  --------
+random     2% (18)  2% (30)  6% (42)   11% (66)
+families   0% (27)  1% (36)  1% (42)   2% (54) 
+realistic  2% (72)  7% (72)  10% (72)  12% (72)
+reference  —        4% (1)   —         —       
+Spearman k_zero–error: 0.85  (random 0.86 · families 0.74 · realistic 0.83)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+------------------  ---  ----------  -----  ---------------------  -------  ------
+reference · small   1    4.0%        4.0%   perfect 0/1            1.4      1.4   
+synthetic · mini    117  1.5%        11.8%  perfect 89/117         0.9      1.7   
+synthetic · small   138  4.1%        21.4%  perfect 55/73          1.3      3.5   
+synthetic · medium  156  6.6%        34.9%  perfect 49/66          2.5      10.6  
+synthetic · large   192  8.5%        42.4%  perfect 49/61          7.3      51.2  
+TOTAL               604  5.7%        42.4%  perfect 242/318        3.4      51.2  
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+---------  ---  ----------  -----  ---------------------  -------  ------
+E          9    4.5%        18.8%  perfect 4/9            1.1      1.7   
+H          12   0.0%        0.0%   perfect 12/12          0.9      1.1   
+L          12   0.0%        0.0%   perfect 12/12          0.6      0.7   
+T          12   0.0%        0.0%   perfect 12/12          0.7      0.9   
+U          12   0.0%        0.0%   perfect 12/12          0.7      0.8   
+Z          12   0.0%        0.0%   perfect 12/12          0.6      0.7   
+cross      12   0.0%        0.0%   perfect 12/12          0.9      1.1   
+cut        144  7.5%        21.3%  perfect 24/44          6.1      51.2  
+cutnotch   144  7.8%        33.7%  perfect 27/46          5.9      46.8  
+free       66   2.4%        13.1%  perfect 35/44          1.1      2.1   
+kzero      90   9.7%        42.4%  perfect 38/57          1.4      3.1   
+rect       12   0.0%        0.0%   perfect 12/12          0.4      0.5   
+reference  1    4.0%        4.0%   perfect 0/1            1.4      1.4   
+stairs     66   2.2%        8.4%   perfect 30/33          1.4      3.0   
+
+=== method=greedy · k=5 ===
+mean relative error · group × size level (n)
+group      mini      small     medium    large   
+---------  --------  --------  --------  --------
+random     8% (18)   7% (30)   11% (42)  15% (66)
+families   8% (27)   8% (36)   5% (42)   7% (54) 
+realistic  11% (72)  12% (72)  13% (72)  13% (72)
+reference  —         12% (1)   —         —       
+Spearman k_zero–error: 0.54  (random 0.72 · families 0.52 · realistic 0.39)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+------------------  ---  ----------  -----  ---------------------  -------  ------
+reference · small   1    12.0%       12.0%  perfect 0/1            1.4      1.4   
+synthetic · mini    117  10.0%       33.3%  perfect 28/117         0.7      2.2   
+synthetic · small   138  10.0%       32.1%  perfect 29/73          1.1      4.6   
+synthetic · medium  156  10.2%       41.9%  perfect 30/66          2.4      10.9  
+synthetic · large   192  12.2%       50.1%  perfect 25/61          6.0      40.6  
+TOTAL               604  10.7%       50.1%  perfect 112/318        2.9      40.6  
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max
+---------  ---  ----------  -----  ---------------------  -------  ------
+E          9    11.5%       25.0%  perfect 2/9            0.7      1.2   
+H          12   18.0%       31.2%  perfect 2/12           0.5      0.8   
+L          12   2.3%        20.0%  perfect 10/12          0.5      1.0   
+T          12   0.4%        4.3%   perfect 11/12          0.6      1.0   
+U          12   13.0%       25.0%  perfect 3/12           0.6      1.0   
+Z          12   6.5%        25.0%  perfect 6/12           0.6      0.8   
+cross      12   0.0%        0.0%   perfect 12/12          1.0      2.4   
+cut        144  12.1%       26.3%  perfect 0/44           5.2      40.6  
+cutnotch   144  12.6%       33.3%  perfect 6/46           5.0      34.0  
+free       66   8.0%        28.4%  perfect 14/44          0.8      2.6   
+kzero      90   14.1%       50.1%  perfect 28/57          1.2      6.3   
+rect       12   0.0%        0.0%   perfect 12/12          0.4      0.4   
+reference  1    12.0%       12.0%  perfect 0/1            1.4      1.4   
+stairs     66   8.0%        30.2%  perfect 6/33           1.2      2.8   
+
+=== method=milp · k=5 ===
+MILP: optimal 542 · too_large 62  (optimum proven in 542/604)
+mean relative error · group × size level (n)
+group      mini     small    medium   large  
+---------  -------  -------  -------  -------
+random     0% (18)  0% (30)  1% (42)  5% (66)
+families   0% (27)  0% (36)  0% (42)  1% (54)
+realistic  0% (72)  3% (72)  5% (66)  1% (16)
+reference  —        0% (1)   —        —      
+Spearman k_zero–error: 0.86  (random 0.85 · families 0.72 · realistic 0.86)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+------------------  ---  ----------  -----  ---------------------  -------  -------
+reference · small   1    0.0%        0.0%   1/1 ✓                  19.2     19.2   
+synthetic · mini    117  0.0%        0.0%   117/117 ✓              11.8     28.4   
+synthetic · small   138  1.9%        10.0%  73/73 ✓                90.4     808.8  
+synthetic · medium  150  2.7%        14.2%  66/66 ✓                2840.6   46970.0
+synthetic · large   136  2.7%        24.8%  61/61 ✓                702.0    44444.3
+TOTAL               542  1.9%        24.8%  318/318 ✓              987.9    46970.0
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+---------  ---  ----------  -----  ---------------------  -------  -------
+E          9    0.0%        0.0%   9/9 ✓                  10.9     14.4   
+H          12   0.0%        0.0%   12/12 ✓                11.1     12.5   
+L          12   0.0%        0.0%   12/12 ✓                4.6      23.2   
+T          12   0.0%        0.0%   12/12 ✓                14.7     20.0   
+U          12   0.0%        0.0%   12/12 ✓                13.8     16.5   
+Z          12   0.0%        0.0%   12/12 ✓                15.1     17.5   
+cross      12   0.0%        0.0%   12/12 ✓                15.8     29.5   
+cut        110  2.6%        11.3%  44/44 ✓                3051.9   46970.0
+cutnotch   116  2.7%        12.9%  46/46 ✓                1548.6   37132.8
+free       66   0.6%        7.7%   44/44 ✓                22.9     259.7  
+kzero      90   3.6%        24.8%  57/57 ✓                141.2    1763.3 
+rect       12   0.0%        0.0%   12/12 ✓                2.5      2.6    
+reference  1    0.0%        0.0%   1/1 ✓                  19.2     19.2   
+stairs     66   1.0%        4.6%   33/33 ✓                73.1     545.8  
+
+=== method=milp-cpsat · k=5 ===
+MILP: optimal 542 · too_large 62  (optimum proven in 542/604)
+mean relative error · group × size level (n)
+group      mini     small    medium   large  
+---------  -------  -------  -------  -------
+random     0% (18)  0% (30)  1% (42)  5% (66)
+families   0% (27)  0% (36)  0% (42)  1% (54)
+realistic  0% (72)  3% (72)  5% (66)  1% (16)
+reference  —        0% (1)   —        —      
+Spearman k_zero–error: 0.86  (random 0.85 · families 0.72 · realistic 0.86)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+------------------  ---  ----------  -----  ---------------------  -------  -------
+reference · small   1    0.0%        0.0%   1/1 ✓                  20.6     20.6   
+synthetic · mini    117  0.0%        0.0%   117/117 ✓              12.2     143.5  
+synthetic · small   138  1.9%        10.0%  73/73 ✓                267.1    2874.4 
+synthetic · medium  150  2.7%        14.2%  66/66 ✓                3633.3   42842.3
+synthetic · large   136  2.7%        24.8%  61/61 ✓                958.6    38391.5
+TOTAL               542  1.9%        24.8%  318/318 ✓              1316.8   42842.3
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+---------  ---  ----------  -----  ---------------------  -------  -------
+E          9    0.0%        0.0%   9/9 ✓                  20.0     96.8   
+H          12   0.0%        0.0%   12/12 ✓                9.5      10.2   
+L          12   0.0%        0.0%   12/12 ✓                6.3      9.7    
+T          12   0.0%        0.0%   12/12 ✓                8.9      15.2   
+U          12   0.0%        0.0%   12/12 ✓                7.3      8.6    
+Z          12   0.0%        0.0%   12/12 ✓                6.8      7.5    
+cross      12   0.0%        0.0%   12/12 ✓                9.4      16.2   
+cut        110  2.6%        11.3%  44/44 ✓                3660.4   42842.3
+cutnotch   116  2.7%        12.9%  46/46 ✓                2308.2   31276.3
+free       66   0.6%        7.7%   44/44 ✓                32.7     613.8  
+kzero      90   3.6%        24.8%  57/57 ✓                292.1    3833.2 
+rect       12   0.0%        0.0%   12/12 ✓                10.6     72.0   
+reference  1    0.0%        0.0%   1/1 ✓                  20.6     20.6   
+stairs     66   1.0%        4.6%   33/33 ✓                211.1    1869.0 
+
+=== method=milp-reduce · k=5 ===
+MILP: optimal 545 · time_limit 1 · no_solution 14 · too_large 44  (optimum proven in 545/604)
+mean relative error · group × size level (n)
+group      mini     small    medium   large  
+---------  -------  -------  -------  -------
+random     0% (18)  0% (30)  1% (42)  5% (66)
+families   0% (27)  0% (36)  0% (42)  1% (54)
+realistic  0% (72)  3% (72)  5% (67)  3% (19)
+reference  —        0% (1)   —        —      
+Spearman k_zero–error: 0.86  (random 0.85 · families 0.72 · realistic 0.86)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+------------------  ---  ----------  -----  ---------------------  -------  -------
+reference · small   1    0.0%        0.0%   1/1 ✓                  11.6     11.6   
+synthetic · mini    117  0.0%        0.0%   117/117 ✓              11.8     30.3   
+synthetic · small   138  1.9%        10.0%  73/73 ✓                59.2     626.0  
+synthetic · medium  151  2.8%        14.2%  66/66 ✓                2545.8   53809.7
+synthetic · large   139  2.9%        27.5%  perfect 61/61          1608.3   63325.7
+TOTAL               546  2.0%        27.5%  perfect 318/318        1131.0   63325.7
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max 
+---------  ---  ----------  -----  ---------------------  -------  -------
+E          9    0.0%        0.0%   9/9 ✓                  11.8     13.3   
+H          12   0.0%        0.0%   12/12 ✓                12.0     14.1   
+L          12   0.0%        0.0%   12/12 ✓                4.8      17.6   
+T          12   0.0%        0.0%   12/12 ✓                17.8     30.3   
+U          12   0.0%        0.0%   12/12 ✓                13.5     19.1   
+Z          12   0.0%        0.0%   12/12 ✓                14.9     18.6   
+cross      12   0.0%        0.0%   12/12 ✓                16.5     28.6   
+cut        112  2.6%        11.3%  44/44 ✓                3147.7   51571.4
+cutnotch   118  3.0%        27.5%  perfect 46/46          2142.4   63325.7
+free       66   0.6%        7.7%   44/44 ✓                18.7     219.7  
+kzero      90   3.6%        24.8%  57/57 ✓                77.2     1271.5 
+rect       12   0.0%        0.0%   12/12 ✓                3.2      3.5    
+reference  1    0.0%        0.0%   1/1 ✓                  11.6     11.6   
+stairs     66   1.0%        4.6%   33/33 ✓                43.8     287.2  
+
+=== method=milp-scip · k=5 ===
+MILP: optimal 541 · time_limit 1 · too_large 62  (optimum proven in 541/604)
+mean relative error · group × size level (n)
+group      mini     small    medium   large  
+---------  -------  -------  -------  -------
+random     0% (18)  0% (30)  1% (42)  5% (66)
+families   0% (27)  0% (36)  0% (42)  1% (54)
+realistic  0% (72)  3% (72)  5% (66)  2% (16)
+reference  —        0% (1)   —        —      
+Spearman k_zero–error: 0.86  (random 0.85 · families 0.72 · realistic 0.87)
+
+group               n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max  
+------------------  ---  ----------  -----  ---------------------  -------  --------
+reference · small   1    0.0%        0.0%   1/1 ✓                  19.6     19.6    
+synthetic · mini    117  0.0%        0.0%   117/117 ✓              11.8     30.2    
+synthetic · small   138  1.9%        10.0%  73/73 ✓                64.0     534.8   
+synthetic · medium  150  2.7%        14.2%  66/66 ✓                2817.3   54806.3 
+synthetic · large   136  2.8%        24.8%  perfect 61/61          1135.5   101806.8
+TOTAL               542  1.9%        24.8%  perfect 318/318        1083.5   101806.8
+
+group      n    rel. error  max    error=0 when k≥k_zero  ms mean  ms max  
+---------  ---  ----------  -----  ---------------------  -------  --------
+E          9    0.0%        0.0%   9/9 ✓                  10.5     12.1    
+H          12   0.0%        0.0%   12/12 ✓                9.3      11.2    
+L          12   0.0%        0.0%   12/12 ✓                6.7      10.1    
+T          12   0.0%        0.0%   12/12 ✓                8.1      11.9    
+U          12   0.0%        0.0%   12/12 ✓                7.4      9.4     
+Z          12   0.0%        0.0%   12/12 ✓                7.0      9.6     
+cross      12   0.0%        0.0%   12/12 ✓                10.0     18.3    
+cut        110  2.7%        12.1%  perfect 44/44          3446.3   101806.8
+cutnotch   116  2.7%        12.9%  46/46 ✓                1658.9   48681.9 
+free       66   0.6%        7.7%   44/44 ✓                18.9     159.0   
+kzero      90   3.6%        24.8%  57/57 ✓                116.3    1565.7  
+rect       12   0.0%        0.0%   12/12 ✓                5.2      5.4     
+reference  1    0.0%        0.0%   1/1 ✓                  19.6     19.6    
+stairs     66   1.0%        4.6%   33/33 ✓                49.2     327.3   
+
+=== comparison · k=1 · 539 samples solved by every method (ties: 539) ===
+left out: 65 samples not solved by every method (milp: 65, milp-cpsat: 62, milp-reduce: 65, milp-scip: 62)
 method       rel. error  ms mean  wins
 -----------  ----------  -------  ----
-beam         26.6%       2.6      0   
-exact        26.6%       0.3      0   
-exact-brute  26.6%       10.7     0   
-greedy       26.6%       0.7      0   
+beam         26.4%       1.1      0   
+beam-plain   26.4%       1.0      0   
+exact        26.4%       0.4      0   
+greedy       26.4%       0.6      0   
+milp         26.4%       1213.2   0   
+milp-cpsat   26.4%       246.1    0   
+milp-reduce  26.4%       1037.2   0   
+milp-scip    26.4%       188.3    0   
 
-=== comparison · k=2 (ties: 604) ===
-method      rel. error  ms mean  wins
-----------  ----------  -------  ----
-beam        12.7%       3.6      0   
-beam-plain  13.3%       2.9      0   
-exact       12.7%       1.6      0   
-greedy      16.1%       1.3      0   
+=== vs the optimum · k=1 (542 samples where a MILP proved it) ===
+method       n    optimal  mean gap  max gap
+-----------  ---  -------  --------  -------
+beam         542  542/542  +0.00%    +0.00% 
+beam-plain   542  542/542  +0.00%    +0.00% 
+exact        542  542/542  +0.00%    +0.00% 
+greedy       542  542/542  +0.00%    +0.00% 
+milp         539  539/539  +0.00%    +0.00% 
+milp-cpsat   542  542/542  +0.00%    +0.00% 
+milp-reduce  539  539/539  +0.00%    +0.00% 
+milp-scip    542  542/542  +0.00%    +0.00% 
+(gap = error − optimal error, relative to the module weight)
 
-=== comparison · k=3 (ties: 486) ===
-method      rel. error  ms mean  wins
-----------  ----------  -------  ----
-beam        7.0%        4.6      0   
-beam-plain  8.1%        3.1      0   
-exact       6.7%        6.0      118 
-greedy      12.5%       1.9      0   
+=== comparison · k=2 · 542 samples solved by every method (ties: 542) ===
+left out: 62 samples not solved by every method (milp: 62, milp-cpsat: 62, milp-reduce: 58, milp-scip: 62)
+method       rel. error  ms mean  wins
+-----------  ----------  -------  ----
+beam         12.1%       1.4      0   
+beam-plain   12.6%       1.2      0   
+exact        12.1%       1.4      0   
+greedy       15.5%       0.7      0   
+milp         12.1%       979.5    0   
+milp-cpsat   12.1%       1372.2   0   
+milp-reduce  12.1%       744.1    0   
+milp-scip    12.2%       1091.7   0   
+
+=== vs the optimum · k=2 (545 samples where a MILP proved it) ===
+method       n    optimal  mean gap  max gap
+-----------  ---  -------  --------  -------
+beam         545  545/545  +0.00%    +0.00% 
+beam-plain   545  451/545  +0.44%    +9.26% 
+exact        545  545/545  +0.00%    +0.00% 
+greedy       545  240/545  +3.38%    +25.13%
+milp         542  542/542  +0.00%    +0.00% 
+milp-cpsat   542  542/542  +0.00%    +0.00% 
+milp-reduce  545  545/545  +0.00%    +0.00% 
+milp-scip    542  541/542  +0.01%    +6.90% 
+(gap = error − optimal error, relative to the module weight)
+
+=== comparison · k=3 · 542 samples solved by every method (ties: 542) ===
+left out: 62 samples not solved by every method (milp: 62, milp-cpsat: 62, milp-reduce: 58, milp-scip: 62)
+method       rel. error  ms mean  wins
+-----------  ----------  -------  ----
+beam         6.3%        2.1      0   
+beam-plain   7.1%        1.4      0   
+exact        6.0%        4.9      0   
+greedy       11.9%       1.0      0   
+milp         6.0%        1000.3   0   
+milp-cpsat   6.0%        1301.2   0   
+milp-reduce  6.0%        766.9    0   
+milp-scip    6.0%        1096.2   0   
+
+=== vs the optimum · k=3 (545 samples where a MILP proved it) ===
+method       n    optimal  mean gap  max gap
+-----------  ---  -------  --------  -------
+beam         545  467/545  +0.31%    +9.97% 
+beam-plain   545  357/545  +1.14%    +13.79%
+exact        545  545/545  +0.00%    +0.00% 
+greedy       545  155/545  +5.84%    +33.33%
+milp         542  542/542  +0.00%    +0.00% 
+milp-cpsat   542  542/542  +0.00%    +0.00% 
+milp-reduce  545  545/545  +0.00%    +0.00% 
+milp-scip    542  541/542  +0.02%    +8.97% 
+(gap = error − optimal error, relative to the module weight)
+
+=== comparison · k=4 · 542 samples solved by every method (ties: 542) ===
+left out: 62 samples not solved by every method (milp: 62, milp-cpsat: 62, milp-reduce: 57, milp-scip: 62)
+method       rel. error  ms mean  wins
+-----------  ----------  -------  ----
+beam         4.1%        2.4      0   
+beam-plain   5.3%        1.5      0   
+greedy       10.6%       1.2      0   
+milp         3.2%        993.4    0   
+milp-cpsat   3.2%        1305.9   0   
+milp-reduce  3.2%        760.5    0   
+milp-scip    3.2%        1090.7   0   
+
+=== vs the optimum · k=4 (545 samples where a MILP proved it) ===
+method       n    optimal  mean gap  max gap
+-----------  ---  -------  --------  -------
+beam         545  367/545  +0.93%    +12.50%
+beam-plain   545  279/545  +2.12%    +18.75%
+greedy       545  124/545  +7.41%    +33.33%
+milp         542  542/542  +0.00%    +0.00% 
+milp-cpsat   542  542/542  +0.00%    +0.00% 
+milp-reduce  545  545/545  +0.00%    +0.00% 
+milp-scip    542  541/542  +0.02%    +9.89% 
+(gap = error − optimal error, relative to the module weight)
+
+=== comparison · k=5 · 542 samples solved by every method (ties: 542) ===
+left out: 62 samples not solved by every method (milp: 62, milp-cpsat: 62, milp-reduce: 58, milp-scip: 62)
+method       rel. error  ms mean  wins
+-----------  ----------  -------  ----
+beam         3.3%        2.6      0   
+beam-plain   4.7%        1.5      0   
+greedy       10.2%       1.4      0   
+milp         1.9%        987.9    0   
+milp-cpsat   1.9%        1316.8   0   
+milp-reduce  1.9%        752.5    0   
+milp-scip    1.9%        1083.5   0   
+
+=== vs the optimum · k=5 (545 samples where a MILP proved it) ===
+method       n    optimal  mean gap  max gap
+-----------  ---  -------  --------  -------
+beam         545  329/545  +1.35%    +14.60%
+beam-plain   545  259/545  +2.81%    +26.22%
+greedy       545  114/545  +8.32%    +38.71%
+milp         542  542/542  +0.00%    +0.00% 
+milp-cpsat   542  542/542  +0.00%    +0.00% 
+milp-reduce  545  545/545  +0.00%    +0.00% 
+milp-scip    542  541/542  +0.02%    +10.40%
+(gap = error − optimal error, relative to the module weight)

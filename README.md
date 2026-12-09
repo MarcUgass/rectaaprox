@@ -31,7 +31,8 @@ total weight of the misclassified cells.
 | Feature | Status |
 |---|---|
 | `solve` with k = 1, 2, 3: exact (optimal) solvers, used by default | ✅ available |
-| `solve` with any k: heuristics `method="greedy"` and `method="beam"` | ✅ available |
+| `solve` with any k: heuristic `method="beam"` | ✅ available |
+| `solve` with any k: exact `method="milp"` with an optional MILP solver (a reference for small and medium matrices) | ✅ available (comparing solvers) |
 | Error evaluation, shape checks | ✅ available |
 | Default method for k ≥ 4, choosing k automatically, non-uniform weights in the test instances | planned |
 
@@ -42,19 +43,33 @@ Mean relative error · mean time per instance, every method on the compressed ma
 
 Synthetic instances (604):
 
-| k | exact (default) | beam | greedy |
+| k | exact (default) | beam |
+|---|---|---|
+| 1 | 26.6 % · 0.5 ms | 26.6 % · 2.6 ms |
+| 2 | 12.7 % · 1.7 ms | 12.7 % · 3.3 ms |
+| 3 | 6.7 % · 6.3 ms | 7.05 % · 4.4 ms |
+
+Synthetic instances with k = 4 and 5, against the optimum proven by the MILP (HiGHS,
+60 s limit). Only the 542 instances where every method finished are compared: the other 62,
+all staircase-shaped `realistic` instances, give models with more than 50,000 variables and
+were not solved.
+
+| k | optimum (`milp`) | beam | beam-plain |
 |---|---|---|---|
-| 1 | 26.6 % · 0.3 ms | 26.6 % · 2.6 ms | 26.6 % · 0.8 ms |
-| 2 | 12.7 % · 1.6 ms | 12.7 % · 3.6 ms | 16.1 % · 1.3 ms |
-| 3 | 6.7 % · 6.0 ms | 7.05 % · 4.6 ms | 12.5 % · 1.9 ms |
+| 4 | 3.2 % · 993 ms | 4.1 % · 2.4 ms | 5.3 % · 1.5 ms |
+| 5 | 1.9 % · 988 ms | 3.3 % · 2.6 ms | 4.7 % · 1.5 ms |
+
+Beam reaches the optimum in 367 of 545 instances with k = 4 and in 329 with k = 5 (on
+average 0.9 % and 1.4 % of the module weight above it). The MILP time is very uneven: the
+median is about 14 ms, but the largest models take tens of seconds.
 
 FloorSet-Prime blocks (6,398):
 
-| k | exact (default) | beam | greedy |
-|---|---|---|---|
-| 1 | 8.8 % · 0.1 ms | 8.8 % · 0.2 ms | 8.8 % · 0.2 ms |
-| 2 | 0.3 % · 0.4 ms | 0.3 % · 0.3 ms | 1.9 % · 0.2 ms |
-| 3 | 0 % · 0.9 ms | 0 % · 0.4 ms | 1.6 % · 0.3 ms |
+| k | exact (default) | beam |
+|---|---|---|
+| 1 | 8.8 % · 0.2 ms | 8.8 % · 0.3 ms |
+| 2 | 0.3 % · 0.5 ms | 0.3 % · 0.5 ms |
+| 3 | 0 % · 1.1 ms | 0 % · 0.5 ms |
 
 Every FloorSet-Prime block can be covered exactly by at most 3 rectangles, so the exact
 solver reaches error 0 with k = 3; the synthetic instances are much harder.
@@ -64,7 +79,7 @@ How it got here (synthetic instances, k = 3; details for every k in
 
 | Step | Best error | Time |
 |---|---|---|
-| greedy (baseline) | 12.5 % | 8 ms |
+| greedy (first baseline, removed) | 12.5 % | 8 ms |
 | beam search, varied candidates + optimistic score | 7.3 % | 25 ms |
 | exact solver (two levels of guillotine cuts) | 6.7 % (optimal) | 15 ms |
 | + compression of identical rows and columns | 6.7 % (optimal) | **6 ms** |
@@ -82,6 +97,7 @@ cd <repository-folder>
 python -m venv .venv
 .venv/bin/pip install -e .            # the library
 .venv/bin/pip install -e ".[dev]"     # + pytest, to run the tests
+.venv/bin/pip install -e ".[milp]"    # + MILP solvers, for method="milp" (optional)
 ```
 
 It can also be installed directly from the repository in another project:
@@ -126,7 +142,7 @@ for r in rects:
 | `matrix` | 2D array-like of 0/1 or booleans (lists or numpy). Row 0 is the top row. `1` = module cell, `0` = anything else. It may have a margin of 0s around the module. |
 | `k` | Maximum number of rectangles (integer ≥ 1). |
 | `weights` | Optional, same shape as the matrix, all values > 0: the cost of each cell. `None` = every cell weighs 1. |
-| `method` | Algorithm: `"auto"` (default: the best available for `k`), `"exact"` (k = 1, 2, 3), `"greedy"` or `"beam"` (any k). See [`src/rectapprox/solvers/`](src/rectapprox/solvers/README.md). |
+| `method` | Algorithm: `"auto"` (default: the best available for `k`), `"exact"` (k = 1, 2, 3), `"beam"` (any k), `"milp"` (any k, exact if it finishes in time; needs `pip install -e ".[milp]"`). See [`src/rectapprox/solvers/`](src/rectapprox/solvers/README.md). |
 | `**options` | Settings of the chosen method, e.g. `solve(M, 3, method="beam", beam_width=20)`. |
 
 The algorithms are designed for a module that is a single piece without holes (a simple
@@ -192,7 +208,7 @@ minimum number of rectangles that cover it exactly, i.e. how hard it is. See
 `experiments/benchmark.py` runs one or several methods and values of `k` on sets of test
 instances and reports the error and running time. Methods are given by the names of
 **variants** defined in `experiments/variants.py`: each name is a method of `solve` with all
-its options written out (`exact`, `exact-brute`, `greedy`, `beam`, `beam-plain`), so its
+its options written out (`exact`, `exact-brute`, `beam`, `beam-plain`, `milp-highs`…), so its
 meaning never changes. `beam` and `beam-plain` only differ in how the beam ranks partial
 solutions: `beam` uses `score="optimistic"` (the default: gain + the best candidate it can
 still take) and `beam-plain` uses `score="gain"` (gain only); see
@@ -203,7 +219,7 @@ only matters for `k = 1`), only the first one is run and the summary says so.
 
 ```bash
 .venv/bin/python experiments/benchmark.py run --samples samples/synthetic --k 1
-.venv/bin/python experiments/benchmark.py run --samples samples/synthetic --k 1 2 3 --method exact greedy beam beam-plain
+.venv/bin/python experiments/benchmark.py run --samples samples/synthetic --k 1 2 3 --method exact beam beam-plain
 .venv/bin/python experiments/benchmark.py run --k 2 --method beam beam:beam_width=50   # one-off option
 .venv/bin/python experiments/benchmark.py run --samples samples/synthetic --k 1 --groups families realistic
 .venv/bin/python experiments/benchmark.py show results/<run-folder>
@@ -220,7 +236,8 @@ vs matrix size, error per group of instances). `experiments/compare_methods.ipyn
 same comparison for one or several runs, one section per `k`, plus more detail (misses,
 group × size table, error against `k_zero`). `results/Synthetic/` and
 `results/FloorSet-Prime/` are the reference runs (every method on the compressed
-matrix); the runs of the first version (without compression) are in the commit history.
+matrix; `Synthetic/` also has the MILP variants with k = 1 to 5); older runs are in the
+commit history.
 
 ```
 src/rectapprox/   the library (only depends on numpy)

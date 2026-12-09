@@ -1,25 +1,22 @@
-"""Tests for the heuristic solvers: greedy (peeling) and beam search."""
+"""Tests for the heuristic solver: beam search."""
 
 import numpy as np
 import pytest
 
-from rectapprox import Rectangle as R
 from rectapprox import evaluate, solve
-from rectapprox.solvers import beam_search, exact_k1, exact_k2, greedy_peel
+from rectapprox.solvers import beam_search, exact_k1, exact_k2
 from samplegen.io import load_samples
 from samplegen.reference import reference_stairs
 
 M = reference_stairs().M  # optimal errors: 6 (k=1), 3 (k=2), 2 (k=3)
 
 HEURISTICS = {
-    "greedy": lambda m, k: greedy_peel(m, k),
     "beam": lambda m, k: beam_search(m, k),  # defaults: bands + optimistic
     "beam-gain": lambda m, k: beam_search(m, k, score="gain"),
 }
 
 
 @pytest.mark.parametrize("method, expected", [
-    ("greedy", [6, 4, 3]),
     ("beam", [6, 3, 2]),
     ("beam-gain", [6, 3, 2]),
 ])
@@ -40,13 +37,6 @@ def test_valid_and_never_better_than_exact(method):
             assert errors[0] == 0
 
 
-def test_greedy_commits_to_the_first_rectangle():
-    m = np.array([[1, 1, 0, 1, 1],
-                  [1, 1, 0, 1, 1]])
-    assert greedy_peel(m, 2) == [R(0, 2, 0, 5)]  # the best single rectangle covers the gap...
-    assert evaluate(m, exact_k2(m)).total == 0   # ...although two rectangles would be perfect
-
-
 def test_beam_width_one_is_greedy_on_its_candidates():
     rects = beam_search(M, 3, beam_width=1, score="gain")
     assert len(rects) <= 3
@@ -62,7 +52,6 @@ def test_band_candidates_contain_the_optimal_pieces():
 
 
 def test_solve_methods_and_options():
-    assert solve(M, 2, method="greedy") == greedy_peel(M, 2)
     assert solve(M, 3, method="beam", beam_width=5) == beam_search(M, 3, beam_width=5)
     with pytest.raises(ValueError):
         solve(M, 2, method="beam", score="unknown")

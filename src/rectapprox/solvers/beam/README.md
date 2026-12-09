@@ -107,13 +107,13 @@ solve(M, 3, method="beam", compress=False)                   # on the original m
 
 All methods on the compressed matrix (the default):
 
-| k | beam | greedy | exact |
-|---|---|---|---|
-| 2 | 12.7 % · 3.6 ms (= exact) | 16.1 % · 1.3 ms | 12.7 % · 1.6 ms |
-| 3 | 7.05 % · 4.6 ms | 12.5 % · 1.9 ms | **6.7 %** · 6.0 ms |
+| k | beam | exact |
+|---|---|---|
+| 2 | 12.7 % · 3.6 ms (= exact) | 12.7 % · 1.6 ms |
+| 3 | 7.05 % · 4.6 ms | **6.7 %** · 6.0 ms |
 
 (mean relative error · mean time per sample). Perfect covers found when the shape allows
-them (`k ≥ k_zero`), k = 3: exact 188/188, beam 184/188, greedy 102/188. On the original
+them (`k ≥ k_zero`), k = 3: exact 188/188, beam 184/188. On the original
 (uncompressed) matrix beam got 7.31 % in 25.7 ms. With `score="gain"` (`beam-plain`) the
 error is 8.1 % on the compressed matrix (9.7 % on the original one).
 

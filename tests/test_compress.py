@@ -75,7 +75,7 @@ def test_exact_with_compression_reaches_the_same_optimum(k):
         assert evaluate(m, rects).total == pytest.approx(plain)  # evaluate also checks overlaps
 
 
-@pytest.mark.parametrize("method", ["greedy", "beam"])
+@pytest.mark.parametrize("method", ["beam"])
 def test_heuristics_with_compression_give_valid_solutions(method):
     """Heuristics on the compressed matrix: valid (disjoint) and never better than exact."""
     rng = np.random.default_rng(7)
@@ -90,6 +90,5 @@ def test_heuristics_with_compression_give_valid_solutions(method):
 
 def test_solve_compressed_is_what_the_option_does():
     from rectapprox.compress import solve_compressed
-    from rectapprox.solvers import beam_search, greedy_peel
-    assert solve(M, 3, method="greedy", compress=True) == solve_compressed(greedy_peel, M, 3)
+    from rectapprox.solvers import beam_search
     assert solve(M, 3, method="beam", compress=True) == solve_compressed(beam_search, M, 3)

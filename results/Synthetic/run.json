@@ -1,8 +1,8 @@
 {
-  "date": "2026-11-30_12-58-29",
-  "command": "benchmark.py run --samples samples/synthetic --k 1 2 3 --method exact greedy beam beam-plain exact-brute",
+  "date": "2026-12-06_21-01-41",
+  "command": "benchmark.py run --samples samples/synthetic --k 1 2 3 4 5 --method exact greedy beam milp milp-scip milp-cpsat milp-reduce --images 0 --out results/2026-12-06_21-01-40_exact_greedy_beam_milp_milp-scip_milp-cpsat_milp-reduce_k12345",
   "code_version": {
-    "commit": "1c175bf",
+    "commit": "4f6e98f",
     "uncommitted_changes": true
   },
   "variants": {
@@ -21,27 +21,50 @@
       "score": "optimistic",
       "compress": true
     },
+    "milp": {
+      "method": "milp",
+      "backend": "highs",
+      "time_limit": 60.0,
+      "threads": null,
+      "compress": true,
+      "reduce": false,
+      "max_variables": 50000
+    },
+    "milp-scip": {
+      "method": "milp",
+      "backend": "scip",
+      "time_limit": 60.0,
+      "threads": null,
+      "compress": true,
+      "reduce": false,
+      "max_variables": 50000
+    },
+    "milp-cpsat": {
+      "method": "milp",
+      "backend": "cpsat",
+      "time_limit": 60.0,
+      "threads": null,
+      "compress": true,
+      "reduce": false,
+      "max_variables": 50000
+    },
+    "milp-reduce": {
+      "method": "milp",
+      "backend": "highs",
+      "time_limit": 60.0,
+      "threads": null,
+      "compress": true,
+      "reduce": true,
+      "max_variables": 50000
+    },
     "beam-plain": {
       "method": "beam",
       "beam_width": 10,
       "score": "gain",
       "compress": true
-    },
-    "exact-brute": {
-      "method": "exact",
-      "k1_algorithm": "brute",
-      "compress": true
     }
   },
-  "same_as": {
-    "beam-plain": {
-      "k=1": "beam"
-    },
-    "exact-brute": {
-      "k=2": "exact",
-      "k=3": "exact"
-    }
-  },
+  "same_as": {},
   "samples": [
     "samples/synthetic"
   ],
@@ -49,12 +72,29 @@
   "k": [
     1,
     2,
-    3
+    3,
+    4,
+    5
   ],
   "environment": {
     "python": "3.14.4",
     "numpy": "2.5.5",
     "system": "Linux x86_64",
     "cpus": 12
-  }
+  },
+  "added_later": [
+    {
+      "variants": [
+        "beam-plain"
+      ],
+      "from_run": "2026-12-07_12-15-08_beam-plain_k12345",
+      "date": "2026-12-07_12-15-08",
+      "command": "benchmark.py run --samples samples/synthetic --k 1 2 3 4 5 --method beam-plain --images 0",
+      "code_version": {
+        "commit": "4f6e98f",
+        "uncommitted_changes": true
+      },
+      "note": "rows appended to results.csv; summary.txt and charts/ regenerated"
+    }
+  ]
 }
