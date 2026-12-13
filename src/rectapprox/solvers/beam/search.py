@@ -22,6 +22,7 @@ It works for any k but, for k >= 3, does not guarantee the optimum. With
 import numpy as np
 
 from rectapprox.compress import solve_compressed
+from rectapprox.ranges import best_ranges
 from rectapprox.rectangle import Rectangle
 from rectapprox.sat import SummedAreaTable
 
@@ -33,22 +34,18 @@ def band_candidates(sat: SummedAreaTable) -> tuple[np.ndarray, np.ndarray]:
     s = sat.table
     n_rows, n_cols = sat.shape
     found = {}
-    c1_grid, c2_grid = np.triu_indices(n_cols + 1, k=1)
-    for r1 in range(n_rows):  # bands of rows: best range of columns
-        for r2 in range(r1 + 1, n_rows + 1):
-            band = s[r2] - s[r1]
-            g = band[c2_grid] - band[c1_grid]
-            i = int(np.argmax(g))
-            if g[i] > 0:
-                found[(r1, r2, int(c1_grid[i]), int(c2_grid[i]))] = g[i]
-    r1_grid, r2_grid = np.triu_indices(n_rows + 1, k=1)
-    for c1 in range(n_cols):  # bands of columns: best range of rows
-        for c2 in range(c1 + 1, n_cols + 1):
-            band = s[:, c2] - s[:, c1]
-            g = band[r2_grid] - band[r1_grid]
-            i = int(np.argmax(g))
-            if g[i] > 0:
-                found[(int(r1_grid[i]), int(r2_grid[i]), c1, c2)] = g[i]
+    if n_rows == 0 or n_cols == 0:
+        return _sorted(found)
+    # bands of rows r1:r2: best range of columns
+    r1, r2 = np.triu_indices(n_rows + 1, k=1)
+    for a, b, lo, hi, g in zip(r1, r2, *best_ranges(s[r2] - s[r1])):
+        if g > 0:
+            found[(int(a), int(b), int(lo), int(hi))] = g
+    # bands of columns c1:c2: best range of rows
+    c1, c2 = np.triu_indices(n_cols + 1, k=1)
+    for a, b, lo, hi, g in zip(c1, c2, *best_ranges((s[:, c2] - s[:, c1]).T)):
+        if g > 0:
+            found[(int(lo), int(hi), int(a), int(b))] = g
     return _sorted(found)
 
 
@@ -61,10 +58,14 @@ def _sorted(found: dict) -> tuple[np.ndarray, np.ndarray]:
 
 def _disjoint_matrix(pool: np.ndarray) -> np.ndarray:
     """compatible[i, j] = True if candidates i and j do not overlap."""
-    r1, r2, c1, c2 = (pool[:, i] for i in range(4))
-    rows_apart = (r2[:, None] <= r1[None, :]) | (r2[None, :] <= r1[:, None])
-    cols_apart = (c2[:, None] <= c1[None, :]) | (c2[None, :] <= c1[:, None])
-    return rows_apart | cols_apart
+    # small integers and in-place "or": much less memory to go through for big pools
+    small = pool.astype(np.int16 if pool.max(initial=0) < 2**15 else np.int64)
+    r1, r2, c1, c2 = (small[:, i] for i in range(4))
+    apart = r2[:, None] <= r1[None, :]
+    apart |= r2[None, :] <= r1[:, None]
+    apart |= c2[:, None] <= c1[None, :]
+    apart |= c2[None, :] <= c1[:, None]
+    return apart
 
 
 def beam_search(matrix, k: int, weights=None, beam_width: int = 10,
@@ -112,9 +113,12 @@ def beam_search(matrix, k: int, weights=None, beam_width: int = 10,
             new_totals = totals[chosen] + pool_gains[added]
             ranking = new_totals
             if look_ahead:
-                # candidates each new solution could still take (same rules as above)
+                # candidates each new solution could still take (same rules as above);
+                # the pool is sorted by gain, so the best of them is the first one
                 still = allowed[None, :] & compatible[added] & (index[None, :] > added[:, None])
-                ranking = new_totals + np.where(still, pool_gains[None, :], 0.0).max(axis=1)
+                first = still.argmax(axis=1)
+                can = still[np.arange(len(added)), first]
+                ranking = new_totals + np.where(can, np.maximum(pool_gains[first], 0.0), 0.0)
             for j, total, value in zip(added, new_totals, ranking):
                 new = chosen + (int(j),)
                 totals[new] = float(total)

@@ -1,4 +1,4 @@
-"""Tunable parameters of the sample generator (docs/definitions/sample.md, sections 4-6)."""
+"""Tunable parameters of the sample generator (samples/synthetic/README.md, sections 3-5)."""
 
 from dataclasses import dataclass
 

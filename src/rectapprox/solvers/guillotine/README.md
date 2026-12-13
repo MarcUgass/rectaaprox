@@ -1,4 +1,28 @@
-# Exact solvers (`method="exact"`)
+# Straight cuts (`method="guillotine"`, and `method="exact"` for k ≤ 3)
+
+One method for every `k`, built on **guillotine cuts** (straight lines that cross the whole
+region):
+
+| k | Function | File | Optimal? |
+|---|---|---|---|
+| 1 | `kadane_k1` (default) or `exact_k1` (`k1_algorithm="brute"`) | `k1.py` | ✅ yes |
+| 2 | `exact_k2`: one cut | `k2.py` | ✅ yes |
+| 3 | `exact_k3`: two levels of cuts | `k3.py` | ✅ yes |
+| ≥ 4 | `guillotine_table`: table over every region | `dp.py` | best solution that straight cuts can separate (can miss "pinwheels") |
+
+```python
+from rectapprox import solve
+solve(M, 3, method="guillotine")   # optimal
+solve(M, 3, method="exact")        # the same; "exact" refuses k >= 4
+solve(M, 4, method="guillotine")   # best guillotine solution
+```
+
+`solver.py` chooses the function for each `k`. The sections below explain the exact solvers
+(k ≤ 3) and then the table (k ≥ 4).
+
+---
+
+## Exact solvers (k ≤ 3)
 
 They return the **optimal** solution: no other set of at most `k` disjoint rectangles has
 a smaller error.
@@ -329,7 +353,7 @@ over the cuts).
 
 ## Option `compress` (default `True`): a smaller matrix, the same optimum
 
-`solve(M, k)` (or `method="exact"`) first merges **identical consecutive rows**,
+`method="guillotine"` (and `method="exact"`) first merges **identical consecutive rows**,
 then identical consecutive columns (`rectapprox/compress.py`), solves the smaller matrix
 with weights (each cell weighs as many original cells as it stands for) and stretches the
 rectangles back:
@@ -366,7 +390,8 @@ whose shapes have many repeated rows and columns; its time then depends on how m
 
 ## How we know they are exact
 
-`tests/test_solvers.py`, `tests/test_exact_k2.py` and `tests/test_exact_k3.py` compare the
+`tests/test_solvers.py`, `tests/test_exact_k2.py`, `tests/test_exact_k3.py` and
+`tests/test_guillotine.py` compare the
 solvers with independent judges, on random matrices with and without weights:
 
 - k = 1 and k = 2: a brute force that measures every rectangle / every disjoint pair with
@@ -378,3 +403,61 @@ solvers with independent judges, on random matrices with and without weights:
 They must always reach the same error. On the reference staircase sample the optimal errors
 are 6 (k = 1), 3 (k = 2) and 2 (k = 3). With k = 3 every synthetic sample that can be covered
 by three rectangles (`k_zero ≤ 3`) is covered exactly.
+
+---
+
+## k ≥ 4: the best guillotine solution (`dp.py`)
+
+
+A set of disjoint rectangles is *guillotine* if a straight cut (a whole row or column line
+of the region) leaves some of them on one side and the rest on the other without crossing
+any, and each side can be cut again the same way.
+
+- **k ≤ 3:** every set of disjoint rectangles is guillotine (this is what the exact solvers
+  for k = 2 and 3 use), so the method is **exact** there.
+- **k ≥ 4:** a *pinwheel* (four rectangles turning around a centre) is not guillotine:
+
+  ```
+  # # # # . . .
+  # # # # B B .
+  # # # # B B .      A = top-left, B = right, C = bottom, D = left:
+  . D D . B B .      every straight line crosses one of them
+  . D D C C C C
+  . D D C C C C
+  . D D . . . .
+  ```
+
+  The method then gives the best guillotine solution, which can be worse than the optimum.
+
+### How the table is filled (`dp.py`)
+
+Tables over every region `[r1:r2, c1:c2]` of the (compressed) matrix:
+
+- `best[1][region]`: best single rectangle inside the region (or nothing), from the
+  rectangle itself and the regions one row or column smaller;
+- `best[j][region] = max(best[j-1][region],` over every cut of the region and every split
+  `a + b = j`: `best[a][one side] + best[b][other side])`.
+
+The rectangles are recovered by following the choices back from the whole matrix. Values
+are `(k + 1)·gain − rectangles` when the gains are integers, so on ties the solution with
+fewer rectangles wins, as in the other methods.
+
+Cost: about k²·N²·C²·(N + C)/6 operations and k + 2 tables of (N + 1)²·(C + 1)² numbers,
+so it relies on the compression (`compress=True`, the default). For k ≤ 3 the table gives
+exactly the same result as the dedicated solvers (checked on every synthetic sample) and is
+faster on small compressed matrices, but up to ~10× slower on large ones, so
+`method="guillotine"` only uses it from k = 4.
+
+### Results for k ≥ 4
+
+604 synthetic samples; run [`results/Synthetic/`](../../../../results/Synthetic/). The optimum
+is known (proven by a MILP) in 545 of them:
+
+| k | Mean error | At the optimum | Median time | Mean time | Slowest |
+|---|---|---|---|---|---|
+| 4 | 3.8 % | 545 / 545 | 0.8 ms | 34 ms | 1.0 s |
+| 5 | 2.5 % | 539 / 545 | 1.1 ms | 54 ms | 1.7 s |
+
+So it is nearly always optimal, and the few misses are pinwheels. It is only slow on large
+shapes with many different rows and columns; [`strips`](../strips/README.md) takes about
+0.5 ms on average there, with 4.5 % and 3.1 % of error.

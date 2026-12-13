@@ -1,6 +1,6 @@
 """Sample files: ``json/{name}.json`` (source of truth) and ``index.csv`` (derived).
 
-See docs/definitions/sample.md, section 7.
+See samples/README.md, "Common format".
 """
 
 import csv

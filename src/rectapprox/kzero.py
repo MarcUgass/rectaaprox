@@ -11,7 +11,8 @@ Classic result for rectilinear polygons without holes::
   Horizontal and vertical chords form a bipartite graph (an edge = they cross), so
   ``g = |H| + |V| - maximum matching``.
 
-Equivalent to ``n/2 - g - 1`` with ``n`` the number of corners (docs/definitions/sample.md 4.5).
+Equivalent to ``n/2 - g - 1`` with ``n`` the number of corners (see also
+samples/README.md, "What is `k_zero`?").
 """
 
 import numpy as np
@@ -44,14 +45,17 @@ def _walk(padded: np.ndarray, count: np.ndarray, start, horizontal: bool, step: 
         return (i, j) if count[i, j] == 3 else None
 
 
-def _max_non_crossing(horizontal: set, vertical: set) -> int:
-    """Maximum number of chords with no two crossing (bipartite independent set)."""
-    hs, vs = list(horizontal), list(vertical)
-    crosses = [
-        [v for v, (j, i1, i2) in enumerate(vs) if j1 <= j <= j2 and i1 <= i <= i2]
-        for (i, j1, j2) in hs
+def _crossings(horizontal: list, vertical: list) -> list[list[int]]:
+    """For each horizontal chord, the vertical chords it crosses or touches."""
+    return [
+        [v for v, (j, i1, i2) in enumerate(vertical) if j1 <= j <= j2 and i1 <= i <= i2]
+        for (i, j1, j2) in horizontal
     ]
-    matched_to = [-1] * len(vs)
+
+
+def _matching(crosses: list[list[int]], n_vertical: int) -> list[int]:
+    """Maximum bipartite matching: ``matched_to[v]`` = horizontal chord matched to v, or -1."""
+    matched_to = [-1] * n_vertical
 
     def augment(h: int, seen: set) -> bool:
         for v in crosses[h]:
@@ -62,14 +66,51 @@ def _max_non_crossing(horizontal: set, vertical: set) -> int:
                     return True
         return False
 
-    matching = sum(augment(h, set()) for h in range(len(hs)))
+    for h in range(len(crosses)):
+        augment(h, set())
+    return matched_to
+
+
+def _max_non_crossing(horizontal: set, vertical: set) -> int:
+    """Maximum number of chords with no two crossing (bipartite independent set)."""
+    hs, vs = list(horizontal), list(vertical)
+    matching = sum(h != -1 for h in _matching(_crossings(hs, vs), len(vs)))
     return len(hs) + len(vs) - matching
 
 
-def k_zero(matrix) -> int:
-    """Minimum number of disjoint rectangles whose union is exactly the 1s of ``matrix``.
+def non_crossing_chords(horizontal, vertical) -> tuple[list, list]:
+    """A largest set of chords with no two crossing or touching (König's theorem).
 
-    The 1s must form a single piece without holes.
+    From the unmatched horizontal chords, follow alternating paths (any crossing from a
+    horizontal chord, the matching back from a vertical one). The visited horizontal chords
+    and the unvisited vertical ones form a maximum independent set.
+    """
+    hs, vs = sorted(horizontal), sorted(vertical)
+    crosses = _crossings(hs, vs)
+    matched_to = _matching(crosses, len(vs))
+    matched_h = {h for h in matched_to if h != -1}
+    seen_h = {h for h in range(len(hs)) if h not in matched_h}
+    seen_v: set[int] = set()
+    stack = list(seen_h)
+    while stack:
+        h = stack.pop()
+        for v in crosses[h]:
+            if v not in seen_v:
+                seen_v.add(v)
+                back = matched_to[v]
+                if back != -1 and back not in seen_h:
+                    seen_h.add(back)
+                    stack.append(back)
+    return ([hs[h] for h in sorted(seen_h)],
+            [vs[v] for v in range(len(vs)) if v not in seen_v])
+
+
+def good_chords(matrix) -> tuple[list, set, set]:
+    """Reflex corners and good chords of a single piece without holes.
+
+    Returns ``(reflex, horizontal, vertical)``: reflex corners as lattice points ``(i, j)``;
+    horizontal chords as ``(i, j1, j2)`` (lattice row i, from column line j1 to j2) and
+    vertical chords as ``(j, i1, i2)``.
     """
     m = np.asarray(matrix, dtype=bool)
     if not is_connected(m) or has_holes(m):
@@ -93,5 +134,13 @@ def k_zero(matrix) -> int:
         end = _walk(padded, count, (i, j), False, 1 if empty_top else -1)
         if end is not None:
             vertical.add((j, min(i, end[0]), max(i, end[0])))
+    return reflex, horizontal, vertical
 
+
+def k_zero(matrix) -> int:
+    """Minimum number of disjoint rectangles whose union is exactly the 1s of ``matrix``.
+
+    The 1s must form a single piece without holes.
+    """
+    reflex, horizontal, vertical = good_chords(matrix)
     return len(reflex) - _max_non_crossing(horizontal, vertical) + 1

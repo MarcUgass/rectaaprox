@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from samplegen.config import MIN_FILL
-from samplegen.kzero import k_zero
+from rectapprox.kzero import k_zero
 from samplegen.shapes import (
     FAMILIES, expected_k_zero, fill, fits, is_valid_shape, make_cut, make_free, make_kzero,
     make_named, min_thickness, parse_shape, realism_problems, thin_cells,

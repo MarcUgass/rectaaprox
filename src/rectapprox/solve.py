@@ -1,15 +1,23 @@
-"""Entry point of the library: ``solve(M, k, weights=None, method="auto")``.
+"""Entry point of the library: ``solve(M, k=None, weights=None, method="auto", max_k=4)``.
 
-Checks the input and calls the chosen algorithm. Algorithms live in
-``rectapprox.solvers``. Available methods (see ``METHODS``):
+Checks the input, chooses ``k`` if it is not given and calls the chosen algorithm.
+Algorithms live in ``rectapprox.solvers``. Available methods (see ``METHODS``):
 
-- ``"auto"``: the best available method for ``k`` (default);
-- ``"exact"``: exact solution (k = 1, 2 and 3; option ``k1_algorithm`` =
-  "kadane" (default) | "brute" chooses how k = 1 is solved, both exact; option
-  ``compress`` (default True) first merges identical consecutive rows and columns, see
-  ``rectapprox.compress``: same optimum, smaller matrix);
+- ``"auto"``: the default method, today ``"strips"`` for every k;
+- ``"guillotine"``: straight cuts, for any k: exact for k = 1, 2, 3 (fast dedicated
+  solvers) and, from k = 4, the best solution that straight cuts can separate (it can miss
+  "pinwheel" solutions). Options: ``k1_algorithm`` = "kadane" (default) | "brute" chooses
+  how k = 1 is solved, both exact; ``compress`` (default True) first merges identical
+  consecutive rows and columns, see ``rectapprox.compress``: same optimum, smaller matrix;
+- ``"exact"``: the same as ``"guillotine"``, only for k = 1, 2, 3 (where it is optimal);
 - ``"beam"``: beam search heuristic for any k (options: ``beam_width``, ``score`` =
   "optimistic" | "gain", ``compress`` default True);
+- ``"chords"``: cut the shape along chords into its fewest rectangles (error 0 when
+  k >= k_zero), then go down to k pieces (options: ``merge`` = "greedy": drop a piece or
+  merge two, whichever loses the least gain, | "chain": also groups of consecutive bands,
+  best of both; ``compress`` default True);
+- ``"strips"``: the best strip of every row (or column), then join neighbours down to k:
+  the fastest one for k >= 2 (option ``compress``, default True);
 - ``"milp"``: exact for any k with a MILP solver, if it finishes in time (options:
   ``backend`` = "highs" | "cpsat" | "scip", ``time_limit`` (s), ``threads``,
   ``compress`` default True, ``reduce``, ``max_variables``). The solvers are optional dependencies:
@@ -18,72 +26,78 @@ Checks the input and calls the chosen algorithm. Algorithms live in
 
 import numpy as np
 
-from rectapprox.compress import solve_compressed
+from rectapprox.kzero import k_zero
 from rectapprox.rectangle import Rectangle
 from rectapprox.solvers.beam import beam_search
-from rectapprox.solvers.exact import exact_k1, exact_k2, exact_k3, kadane_k1
+from rectapprox.solvers.chords import chords
+from rectapprox.solvers.guillotine import exact, guillotine
 from rectapprox.solvers.milp import milp
+from rectapprox.solvers.strips import strips
 
 
-K1_ALGORITHMS = ("brute", "kadane")
-
-
-def _exact(m, k, weights, k1_algorithm: str = "kadane", compress: bool = True):
-    """Exact solvers.
-
-    ``k1_algorithm``: how k = 1 is solved (both exact; unused for k >= 2).
-    ``compress`` (default True): solve the matrix with identical consecutive rows and
-    columns merged (same optimum; for now only without weights or with all weights equal).
-    """
-    if k1_algorithm not in K1_ALGORITHMS:
-        raise ValueError(f"k1_algorithm must be one of {K1_ALGORITHMS}, got {k1_algorithm!r}")
-    if compress:
-        return solve_compressed(_exact, m, k, weights, k1_algorithm=k1_algorithm, compress=False)
-    if k == 1:
-        return exact_k1(m, weights) if k1_algorithm == "brute" else kadane_k1(m, weights)
-    if k == 2:
-        return exact_k2(m, weights)
-    if k == 3:
-        return exact_k3(m, weights)
-    raise NotImplementedError(f"method 'exact' is not implemented for k = {k} yet")
+DEFAULT_MAX_K = 4
 
 
 # name -> function(matrix, k, weights, **options) returning a list of rectangles
 METHODS = {
-    "exact": _exact,
+    "exact": exact,
     "beam": beam_search,
     "milp": milp,
+    "guillotine": guillotine,
+    "chords": chords,
+    "strips": strips,
 }
 
 
 def default_method(k: int) -> str:
-    """Method used by ``method="auto"`` for a given ``k``."""
-    if k in (1, 2, 3):
-        return "exact"
-    raise NotImplementedError(f"No method is available for k = {k} yet")
+    """Method used by ``method="auto"`` for a given ``k`` (today ``"strips"`` for every k)."""
+    return "strips"
 
 
-def solve(matrix, k: int, weights=None, method: str = "auto", **options) -> list[Rectangle]:
+def _check_k(value, name: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value < 1:
+        raise ValueError(f"{name} must be an integer >= 1, got {value!r}")
+    return int(value)
+
+
+def choose_k(matrix, max_k: int = DEFAULT_MAX_K) -> int:
+    """Number of rectangles used when ``k`` is not given: ``min(k_zero, max_k)``.
+
+    ``k_zero`` is the fewest disjoint rectangles that cover the 1s exactly (error 0).
+    If it cannot be computed (several pieces, holes, or pieces touching only at a
+    corner), the shape is treated as complex and ``max_k`` is returned.
+    """
+    max_k = _check_k(max_k, "max_k")
+    try:
+        return min(k_zero(matrix), max_k)
+    except ValueError:
+        return max_k
+
+
+def solve(matrix, k: int | None = None, weights=None, method: str = "auto",
+          max_k: int = DEFAULT_MAX_K, **options) -> list[Rectangle]:
     """Approximate the 1s of ``matrix`` with at most ``k`` disjoint rectangles.
 
     ``matrix``: 2D array-like of 0/1 (or booleans), rows from top to bottom.
-    ``k``: maximum number of rectangles (integer >= 1).
+    ``k``: maximum number of rectangles (integer >= 1). ``None`` (default): chosen
+    from the shape with :func:`choose_k`, i.e. as many as needed for error 0 but at
+    most ``max_k``.
     ``weights``: optional cost of each cell (same shape, all > 0); None = all 1.
-    ``method``: algorithm to use, ``"auto"`` (best available for ``k``) or a name
-    in ``METHODS``.
+    ``method``: algorithm to use, ``"auto"`` (default method) or a name in ``METHODS``.
+    ``max_k``: upper limit for ``k`` when it is not given (ignored otherwise).
     ``options``: extra settings of the chosen method, e.g.
     ``solve(M, 3, method="beam", beam_width=20)``.
 
     Returns a list of :class:`Rectangle` (Python-style bounds, so ``M[r.slices]``
     is the part covered by ``r``), minimizing the error measured by ``evaluate``.
+    The number of rectangles used is ``len(result)``.
     """
     m = np.asarray(matrix, dtype=bool)
     if m.ndim != 2:
         raise ValueError(f"Expected a 2D matrix, got shape {m.shape}")
     if not m.any():
         raise ValueError("The matrix has no 1s: there is no module to approximate")
-    if isinstance(k, bool) or not isinstance(k, (int, np.integer)) or k < 1:
-        raise ValueError(f"k must be an integer >= 1, got {k!r}")
+    k = choose_k(m, max_k) if k is None else _check_k(k, "k")
 
     name = default_method(k) if method == "auto" else method
     if name not in METHODS:

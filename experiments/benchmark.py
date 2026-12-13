@@ -9,7 +9,7 @@ Usage (from the project root):
         --groups families realistic
     # several sources, k values and variants at once (compared side by side)
     .venv/bin/python experiments/benchmark.py run --samples samples/synthetic samples/floorset \\
-        --k 1 2 3 --method exact beam beam-plain
+        --k 1 2 3 --method guillotine strips beam
     # a variant with one-off options after a colon
     .venv/bin/python experiments/benchmark.py run --k 2 --method beam beam:beam_width=50
     # show the summary of a previous run again (no recomputation)
@@ -46,7 +46,12 @@ and ``n_variables``. A model over ``max_variables`` is not solved: its row has
 solution ("no_solution") has no result either: the summary lists it apart and leaves it out
 of every table (it does not count as a 100 % error). When a MILP variant runs together with
 other methods, the summary adds a table "vs the optimum": for every method, how far it is
-from the optimum on the samples where the MILP proved it.
+from the optimum on the samples where it is proven (by an exact method, by ``guillotine`` up
+to k = 3, or by a MILP that reached "optimal").
+
+``--reference results/<run> ...`` takes proven optima (and best solutions found) from other
+runs over the same samples, e.g. a slow MILP run: they enter the table "vs the optimum" and
+the dashed "optimum" line of the charts without running the slow method again.
 
 When several methods ran for the same k, the comparison table and the charts use only the
 samples that **every** method solved (and say how many were left out), so that the means
@@ -238,7 +243,9 @@ def run(args) -> None:
         writer.writerows(rows)
 
     groups = f" · groups={args.groups}" if args.groups else ""
-    text = summarize(rows, title=f"{', '.join(map(str, args.samples))}{groups} · k={ks} · {methods}")
+    reference = reference_rows(args.reference or [])
+    text = summarize(rows, title=f"{', '.join(map(str, args.samples))}{groups} · k={ks} · {methods}",
+                     reference=reference)
     (out / "summary.txt").write_text(strip_colors(text), encoding="utf-8")
     print(text)
 
@@ -301,6 +308,8 @@ def run_info(args, methods: list[str], ks: list[int], stamp: str, same: dict | N
         "same_as": {spec: {f"k={k}": other for (s, k), other in (same or {}).items() if s == spec}
                     for spec in dict.fromkeys(s for s, _ in (same or {}))},
         "samples": [str(p) for p in args.samples],
+        # other runs whose proven optima / best solutions are used as a reference
+        "reference": [str(p) for p in (getattr(args, "reference", None) or [])],
         "groups": args.groups,
         "k": ks,
         "environment": {"python": platform.python_version(), "numpy": np.__version__,
@@ -309,14 +318,70 @@ def run_info(args, methods: list[str], ks: list[int], stamp: str, same: dict | N
     }
 
 
-def draw_charts(out: Path) -> None:
-    """charts/k<k>.png with plots.py (needs matplotlib and pandas)."""
+def reference_folders(out: Path) -> list[Path]:
+    """The ``reference`` runs listed in ``out/run.json`` (if any)."""
+    info = Path(out) / "run.json"
+    if not info.exists():
+        return []
+    return [Path(p) for p in json.loads(info.read_text(encoding="utf-8")).get("reference", [])]
+
+
+def reference_rows(folders) -> list[dict]:
+    """Rows of the reference runs (``--reference``)."""
+    return [r for folder in folders for r in read_rows(folder)]
+
+
+def charts_exclude(out: Path) -> dict[int, list[str]]:
+    """Variants to leave out of the charts, per k (``charts_exclude`` in ``out/run.json``)."""
+    info = Path(out) / "run.json"
+    if not info.exists():
+        return {}
+    data = json.loads(info.read_text(encoding="utf-8"))
+    return {int(k): list(methods) for k, methods in data.get("charts_exclude", {}).items()}
+
+
+def _still_exists(method: str) -> bool:
+    """False for a variant that has been deleted from variants.py (and is no method)."""
     try:
+        resolve(method)
+        return True
+    except ValueError:
+        return False
+
+
+def draw_charts(out: Path) -> None:
+    """charts/k<k>.png with plots.py (needs matplotlib and pandas).
+
+    The dashed "optimum" line comes from the proven optima of this run and of its reference
+    runs (where none is proven for a sample, the best solution found is used). For a k where
+    only some samples have a proven optimum, ``charts/optimum_proven/`` and
+    ``charts/optimum_unknown/`` show the two parts apart. Variants deleted from
+    ``variants.py`` (e.g. ``greedy``, ``chords-keep``) are left out of the charts, and so are
+    the ones listed in ``charts_exclude`` of ``run.json``, per k: ``{"4": ["guillotine"]}``
+    (their solutions still count for the best one found in the dashed line).
+    """
+    try:
+        import pandas as pd
         import plots
     except ImportError:
         print("(pandas/matplotlib not installed: no charts; pip install -e '.[experiments]')")
         return
-    plots.save_charts(plots.common_samples(plots.load_runs(out)), out / "charts")
+    df = plots.load_runs(out)
+    removed = sorted(m for m in df["method"].unique() if not _still_exists(m))
+    if removed:  # deleted variants: their rows stay in results.csv, not in the charts
+        print(f"(charts without deleted variants: {', '.join(removed)})")
+        df = df[~df["method"].isin(removed)]
+    folders = reference_folders(out)
+    every = pd.concat([df] + [plots.load_runs(f) for f in folders], ignore_index=True)
+    best = plots.best_known(every, is_exact)
+    for k, methods in charts_exclude(out).items():
+        print(f"(charts of k={k} without: {', '.join(methods)})")
+        df = df[~((df["k"] == k) & df["method"].isin(methods))]
+    common = plots.common_samples(df)
+    plots.save_charts(common, out / "charts", best=best)
+    # where only some samples have a proven optimum, also the two parts apart
+    for name, part in plots.split_by_optimum(common, best).items():
+        plots.save_charts(part, out / "charts" / name, best=best)
 
 
 # --- Summary ------------------------------------------------------------------------------
@@ -349,7 +414,8 @@ def _table(header: list[str], lines: list[list[str]]) -> str:
 
 
 def is_exact(method: str, k: int) -> bool:
-    """True if the method guarantees the optimum for this k ('exact', or 'auto' using it)."""
+    """True if the method guarantees the optimum for this k ('exact', 'guillotine' up to k = 3,
+    or 'auto' using one of them)."""
     try:
         name, _ = resolve(method)
     except ValueError:  # a name from an old run that is no longer a variant
@@ -359,7 +425,7 @@ def is_exact(method: str, k: int) -> bool:
             name = default_method(int(k))
         except NotImplementedError:
             return False
-    return name == "exact"
+    return name == "exact" or (name == "guillotine" and int(k) <= 3)
 
 
 def _stats_line(label: str, group: list[dict]) -> list[str]:
@@ -388,7 +454,8 @@ def _stats_line(label: str, group: list[dict]) -> list[str]:
             f"{mean(times):.1f}", f"{max(times):.1f}"]
 
 
-def summarize(rows: list[dict], title: str = "") -> str:
+def summarize(rows: list[dict], title: str = "", reference: list[dict] = ()) -> str:
+    """Text summary of a run. ``reference``: rows of other runs (see ``--reference``)."""
     header = ["group", "n", "rel. error", "max", "error=0 when k≥k_zero", "ms mean", "ms max"]
     # exact methods: must reach error 0 (FAIL = bug); heuristics: how often they do
     out = [title] if title else []
@@ -444,7 +511,7 @@ def summarize(rows: list[dict], title: str = "") -> str:
             by_kind[_kind(r)].append(r)
         out.append("")
         out.append(_table(header, [_stats_line(kind, by_kind[kind]) for kind in sorted(by_kind)]))
-    out += compare(done, combos)
+    out += compare(done, combos, reference)
     return "\n".join(out)
 
 
@@ -485,7 +552,7 @@ def _correlation_line(group: list[dict]) -> str:
     return f"Spearman k_zero–error: {corr(group)}" + (f"  ({' · '.join(parts)})" if parts else "")
 
 
-def compare(done: list[dict], combos) -> list[str]:
+def compare(done: list[dict], combos, reference: list[dict] = ()) -> list[str]:
     """Side-by-side table when several methods ran for the same k.
 
     Only the samples that every method solved enter the table, so that every mean is taken
@@ -525,16 +592,35 @@ def compare(done: list[dict], combos) -> list[str]:
                 lines.append([m, f"{mean(float(r['relative']) for r in group):.1%}",
                               f"{mean(float(r['time_ms']) for r in group):.1f}", str(wins[m])])
             out.append(_table(["method", "rel. error", "ms mean", "wins"], lines))
-        out += _versus_optimum(done, k, methods)
+        out += _versus_optimum(done, k, methods, reference)
     return out
 
 
-def _versus_optimum(done: list[dict], k: int, methods: list[str]) -> list[str]:
-    """How far every method is from the optimum, on the samples where a MILP proved it."""
+def proven_optimum(rows, k: int) -> dict:
+    """{sample name: (optimal error, module weight)} from the rows that prove it for this k:
+    a MILP that reached "optimal", or a method that is always exact for k (``is_exact``)."""
     optimum = {}
-    for r in done:
-        if int(r["k"]) == k and r.get("solver_status") == "optimal":
+    for r in rows:
+        if int(r["k"]) != k or not has_result(r):
+            continue
+        status = r.get("solver_status")
+        if status == "optimal" or (not status and is_exact(r["method"], k)):
             optimum[r["name"]] = (float(r["total"]), float(r["module_weight"]))
+    return optimum
+
+
+def read_rows(folder: Path) -> list[dict]:
+    """The rows of ``results.csv`` in a run folder."""
+    with (Path(folder) / "results.csv").open(newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def _versus_optimum(done: list[dict], k: int, methods: list[str], reference=()) -> list[str]:
+    """How far every method is from the optimum, on the samples where it is proven (here
+    or in the reference runs)."""
+    names = {r["name"] for r in done if int(r["k"]) == k}
+    optimum = {n: v for n, v in proven_optimum(reference, k).items() if n in names}
+    optimum.update(proven_optimum(done, k))
     if not optimum:
         return []
     lines = []
@@ -545,7 +631,8 @@ def _versus_optimum(done: list[dict], k: int, methods: list[str]) -> list[str]:
         gaps = [(float(r["total"]) - optimum[r["name"]][0]) / optimum[r["name"]][1] for r in group]
         hits = sum(g <= 1e-9 for g in gaps)
         lines.append([m, str(len(group)), f"{hits}/{len(group)}", f"{mean(gaps):+.2%}", f"{max(gaps):+.2%}"])
-    return [f"\n=== vs the optimum · k={k} ({len(optimum)} samples where a MILP proved it) ===",
+    source = " (here or in the reference runs)" if reference else ""
+    return [f"\n=== vs the optimum · k={k} ({len(optimum)} samples with a proven optimum{source}) ===",
             _table(["method", "n", "optimal", "mean gap", "max gap"], lines),
             "(gap = error − optimal error, relative to the module weight)"]
 
@@ -566,7 +653,7 @@ def show(args) -> None:
             print(f"  {spec}: {options}")
     else:
         print("(no run.json: run made before variants existed; 'beam' there = score gain)")
-    print(summarize(rows, title=str(args.run)))
+    print(summarize(rows, title=str(args.run), reference=reference_rows(reference_folders(args.run))))
 
 
 # --- Images -------------------------------------------------------------------------------
@@ -688,6 +775,9 @@ def main(argv=None) -> None:
     r.add_argument("--images", type=int, default=24,
                    help="worst samples to draw per method and k (0 = no images; default 24)")
     r.add_argument("--seed", type=int, default=0, help="seed for the random image sample")
+    r.add_argument("--reference", type=Path, nargs="+",
+                   help="other runs (results/...) over the same samples whose proven optima are "
+                        "used in the table 'vs the optimum' and the charts (e.g. a slow MILP run)")
     r.add_argument("--no-charts", dest="charts", action="store_false",
                    help="do not draw charts/k<k>.png")
     r.set_defaults(func=run)

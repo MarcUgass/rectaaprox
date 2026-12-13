@@ -1,18 +1,14 @@
 {
-  "date": "2026-12-06_21-01-41",
-  "command": "benchmark.py run --samples samples/synthetic --k 1 2 3 4 5 --method exact greedy beam milp milp-scip milp-cpsat milp-reduce --images 0 --out results/2026-12-06_21-01-40_exact_greedy_beam_milp_milp-scip_milp-cpsat_milp-reduce_k12345",
+  "date": "2026-12-11_13-46-12",
+  "command": "benchmark.py run --samples samples/synthetic --k 4 5 --method guillotine beam",
   "code_version": {
-    "commit": "4f6e98f",
+    "commit": "fef6eec",
     "uncommitted_changes": true
   },
   "variants": {
-    "exact": {
-      "method": "exact",
+    "guillotine": {
+      "method": "guillotine",
       "k1_algorithm": "kadane",
-      "compress": true
-    },
-    "greedy": {
-      "method": "greedy",
       "compress": true
     },
     "beam": {
@@ -21,46 +17,17 @@
       "score": "optimistic",
       "compress": true
     },
-    "milp": {
-      "method": "milp",
-      "backend": "highs",
-      "time_limit": 60.0,
-      "threads": null,
-      "compress": true,
-      "reduce": false,
-      "max_variables": 50000
+    "chords-keep": {
+      "method": "chords",
+      "reduce": "keep",
+      "compress": true
     },
-    "milp-scip": {
-      "method": "milp",
-      "backend": "scip",
-      "time_limit": 60.0,
-      "threads": null,
-      "compress": true,
-      "reduce": false,
-      "max_variables": 50000
+    "chords-merge": {
+      "method": "chords",
+      "compress": true
     },
-    "milp-cpsat": {
-      "method": "milp",
-      "backend": "cpsat",
-      "time_limit": 60.0,
-      "threads": null,
-      "compress": true,
-      "reduce": false,
-      "max_variables": 50000
-    },
-    "milp-reduce": {
-      "method": "milp",
-      "backend": "highs",
-      "time_limit": 60.0,
-      "threads": null,
-      "compress": true,
-      "reduce": true,
-      "max_variables": 50000
-    },
-    "beam-plain": {
-      "method": "beam",
-      "beam_width": 10,
-      "score": "gain",
+    "strips": {
+      "method": "strips",
       "compress": true
     }
   },
@@ -85,16 +52,103 @@
   "added_later": [
     {
       "variants": [
-        "beam-plain"
+        "chords-keep",
+        "chords-merge"
       ],
-      "from_run": "2026-12-07_12-15-08_beam-plain_k12345",
-      "date": "2026-12-07_12-15-08",
-      "command": "benchmark.py run --samples samples/synthetic --k 1 2 3 4 5 --method beam-plain --images 0",
+      "date": "2026-12-11_14-07-04",
+      "command": "benchmark.py run --samples samples/synthetic --k 4 5 --method chords-keep chords-merge --out <temporary folder>",
       "code_version": {
-        "commit": "4f6e98f",
+        "commit": "fef6eec",
         "uncommitted_changes": true
       },
-      "note": "rows appended to results.csv; summary.txt and charts/ regenerated"
+      "note": "run separately with the same samples and k; rows appended to results.csv, images copied into png/, summary.txt and charts/ regenerated"
+    },
+    {
+      "variants": [
+        "guillotine",
+        "beam",
+        "chords-keep",
+        "chords-merge"
+      ],
+      "k": [
+        1,
+        2,
+        3
+      ],
+      "date": "2026-12-11_14-16-48",
+      "command": "benchmark.py run --samples samples/synthetic --k 1 2 3 --method guillotine beam chords-keep chords-merge --out <temporary folder>",
+      "code_version": {
+        "commit": "fef6eec",
+        "uncommitted_changes": true
+      },
+      "note": "k = 1, 2, 3 run separately with the same samples; rows appended to results.csv, images copied into png/; folder renamed from ..._guillotine_beam_k45; MILP optima added as reference (for the dashed line and 'vs the optimum'); summary.txt and charts/ regenerated"
+    },
+    {
+      "variants": [
+        "chords-merge"
+      ],
+      "k": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "date": "2026-12-11_16-10-46",
+      "command": "benchmark.py run --samples samples/synthetic --k 1 2 3 4 5 --method chords-merge --out <temporary folder>",
+      "code_version": {
+        "commit": "fef6eec",
+        "uncommitted_changes": true
+      },
+      "note": "rows of chords-merge REPLACED (k = 1..5) after the one-pass cutting of the chord partition: same errors in all 3020 rows, only the times change; images replaced; summary.txt and charts/ regenerated"
+    },
+    {
+      "variants": [
+        "beam"
+      ],
+      "k": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "date": "2026-12-11_17-58-29",
+      "command": "benchmark.py run --samples samples/synthetic --k 1 2 3 4 5 --method beam --out <temporary folder> --no-charts",
+      "code_version": {
+        "commit": "fef6eec",
+        "uncommitted_changes": true
+      },
+      "note": "rows of beam REPLACED (k = 1..5) after the faster candidates, compatibility table and look-ahead (same solutions in all 3020 rows, only the times change); beam images added to png/; summary.txt and charts/ regenerated"
+    },
+    {
+      "variants": [
+        "strips"
+      ],
+      "k": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "date": "2026-12-13_17-49-29",
+      "command": "benchmark.py run --samples samples/synthetic --k 1 2 3 4 5 --method strips --out <temporary folder> --no-charts",
+      "code_version": {
+        "commit": "fef6eec",
+        "uncommitted_changes": true
+      },
+      "note": "new method, run separately with the same samples; rows appended to results.csv, images copied into png/, summary.txt and charts/ regenerated"
     }
-  ]
+  ],
+  "reference": [],
+  "charts_exclude": {
+    "4": [
+      "guillotine"
+    ],
+    "5": [
+      "guillotine"
+    ]
+  },
+  "optimum_note": "The optimum of k = 4 and 5 (dashed line in charts/, 'vs the optimum' in summary.txt) comes from a MILP run that is not in this folder (results/Synthetic/ in commit fef6eec). Drawing the charts again without --reference to that run would lose it."
 }

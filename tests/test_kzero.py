@@ -1,9 +1,9 @@
-"""Tests for samplegen.kzero: the formula against hand-checked shapes and brute force."""
+"""Tests for rectapprox.kzero: the formula against hand-checked shapes and brute force."""
 
 import numpy as np
 import pytest
 
-from samplegen.kzero import k_zero
+from rectapprox.kzero import k_zero
 
 
 def grid(*rows: str) -> np.ndarray:

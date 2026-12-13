@@ -2,8 +2,8 @@
 
 The **exact optimum for any `k`**, found by a MILP (mixed-integer linear programming)
 solver, as long as it finishes within the time limit. It is slow on large matrices, so it
-is meant as a **reference** to measure how far the fast heuristic (`beam`) is
-from the optimum when `k ≥ 4`, where no exact combinatorial solver exists.
+is meant as a **reference** to measure how far the fast methods (`strips`, `beam`, `chords`,
+`guillotine`) are from the optimum when `k ≥ 4`, where none of them guarantees it.
 
 ```python
 from rectapprox import solve
@@ -90,3 +90,8 @@ In the benchmark (`experiments/benchmark.py`), the variants `milp-highs`, `milp-
 `milp-cpsat` and `milp-reduce` use `max_variables=50000`; when one of them runs with other
 methods, the summary shows how far each method is from the optimum on the samples where the
 MILP proved it.
+
+On the 604 synthetic samples the optimum was proven in 545 for k = 4 and 5. It is the dashed line
+in the charts of [`results/Synthetic/`](../../../../results/Synthetic/). To draw that line in
+another run without solving the MILP again, pass a run that has it:
+`--reference results/<milp-run>`.

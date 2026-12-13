@@ -23,7 +23,7 @@ from rectapprox import bounding_box, is_simple_module
 
 from samplegen.config import LEVELS, level_for_size
 from samplegen.io import JSON_DIR, write_index, write_sample
-from samplegen.kzero import k_zero
+from rectapprox.kzero import k_zero
 from samplegen.sample import FLOORSET, Sample
 from samplegen.validate import validate_sample
 

@@ -1,8 +1,8 @@
-"""Reference samples: hand-made examples that are not generated (docs/definitions/sample.md, section 6)."""
+"""Reference samples: hand-made examples that are not generated (samples/synthetic/README.md, section 6)."""
 
 import numpy as np
 
-from samplegen.kzero import k_zero
+from rectapprox.kzero import k_zero
 from samplegen.sample import REFERENCE, Sample
 
 # Staircase module with a margin of 0s (5 steps, k_zero = 5), rows from top to bottom.

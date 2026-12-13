@@ -1,4 +1,4 @@
-"""Checks every sample must pass (docs/definitions/sample.md, section 8).
+"""Checks every sample must pass (samples/synthetic/README.md, sections 1 and 3).
 
 Common to every source: valid matrix and weights, one piece, no holes, correct k_zero.
 Then each source has its own rules:
@@ -13,7 +13,7 @@ import numpy as np
 from rectapprox import has_holes, is_connected, touches_all_borders
 
 from samplegen.config import LEVELS, level_for_size
-from samplegen.kzero import k_zero
+from rectapprox.kzero import k_zero
 from samplegen.sample import REFERENCE, SYNTHETIC, Sample
 from samplegen.shapes import expected_k_zero, realism_problems
 

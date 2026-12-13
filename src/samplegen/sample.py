@@ -1,4 +1,4 @@
-"""In-memory sample with the fields of docs/definitions/sample.md (section 1)."""
+"""In-memory sample with the fields of samples/README.md ("Common format")."""
 
 from dataclasses import dataclass, field
 

@@ -47,10 +47,10 @@ def test_parse_spec():
 
 def test_is_exact():
     bench = load_benchmark()
-    assert bench.is_exact("exact", 2) and bench.is_exact("auto", 1)
+    assert bench.is_exact("exact", 2) and bench.is_exact("exact", 3)
     assert not bench.is_exact("beam", 2) and not bench.is_exact("beam:score=gain", 2)
-    assert bench.is_exact("auto", 3)
-    assert not bench.is_exact("auto", 4)  # no method for k=4 yet
+    assert not bench.is_exact("auto", 1) and not bench.is_exact("auto", 4)  # auto = strips
+    assert bench.is_exact("guillotine", 3) and not bench.is_exact("guillotine", 4)
 
 
 def test_groups():
@@ -79,26 +79,26 @@ def test_run_and_show(tmp_path):
     out = tmp_path / "run"
     done = subprocess.run(
         [sys.executable, str(SCRIPT), "run", "--samples", str(samples),
-         "--k", "1", "4", "--out", str(out), "--images", "4"],
+         "--k", "1", "4", "--method", "auto", "exact", "--out", str(out), "--images", "4"],
         capture_output=True, text=True, check=True,
     )
     assert "method=auto · k=1" in done.stdout
     assert "group × size level" in done.stdout
     assert "Spearman k_zero–error" in done.stdout
-    assert "not implemented (skipped): auto k=4" in done.stdout
+    assert "not implemented (skipped): exact k=4" in done.stdout
     assert "FAIL" not in done.stdout
 
     info = json.loads((out / "run.json").read_text())
     assert info["k"] == [1, 4]
-    assert info["variants"]["auto"]["k=1"] == {"method": "exact", "k1_algorithm": "kadane", "compress": True}
+    assert info["variants"]["auto"]["k=1"] == {"method": "strips", "compress": True}
     assert "commit" in info["code_version"]
-    assert (out / "charts" / "k1.png").exists()  # k=3 has no solved rows: no chart
+    assert (out / "charts" / "k1.png").exists()
 
     with (out / "results.csv").open() as f:
         rows = list(csv.DictReader(f))
     solved = [r for r in rows if r["status"] == "ok"]
-    assert len(solved) == len(rows) / 2  # k=4 is not implemented yet
-    assert all(r["ok"] == "True" for r in solved)
+    assert len(solved) == len(rows) * 3 / 4  # exact is not implemented for k=4
+    assert all(r["ok"] == "True" for r in solved if r["method"] == "exact")  # beam may miss error 0
     assert (out / "summary.txt").exists()
     assert "finished" in (out / "progress.txt").read_text()
     for name in ("worst", "best", "random"):
@@ -155,7 +155,7 @@ def test_full_options_adds_the_defaults():
     variants = load_variants()
     full = variants.full_options("beam", {"beam_width": 3})
     assert full["beam_width"] == 3 and full["score"] == "optimistic"
-    assert variants.full_options("auto", {}, k=2) == {"method": "exact", "k1_algorithm": "kadane", "compress": True}
+    assert variants.full_options("auto", {}, k=2) == {"method": "strips", "compress": True}
 
 
 def test_run_with_variants_and_charts(tmp_path):
@@ -292,3 +292,98 @@ def test_common_samples_per_k():
     assert sorted(zip(common["k"], common["name"], common["variant"])) == [
         (3, "a", "beam"), (3, "a", "milp"), (4, "a", "beam"), (4, "b", "beam")]
     assert common.attrs["left_out"] == {3: 1, 4: 0}
+
+
+def test_optimum_from_exact_methods_and_reference_runs():
+    bench = load_benchmark()
+    rows = [_row("a", "beam", 3), _row("b", "beam", 4), _row("c", "beam", 2)]
+    reference = [_row("a", "milp", 2, solver_status="optimal"),
+                 _row("b", "milp", 4, solver_status="time_limit"),  # not proven
+                 _row("c", "guillotine", 2, k=4)]                   # not exact for k = 4
+    assert bench.proven_optimum(reference, 4) == {"a": (2.0, 10.0)}
+    assert bench.proven_optimum([_row("c", "guillotine", 2, k=3)], 3) == {"c": (2.0, 10.0)}
+    text = bench.strip_colors("\n".join(bench._versus_optimum(rows, 4, ["beam"], reference)))
+    assert "1 samples with a proven optimum (here or in the reference runs)" in text
+    assert "+10.00%" in text  # beam 3 vs optimum 2, module weight 10
+    assert bench._versus_optimum(rows, 4, ["beam"]) == []
+
+
+def test_best_known_marks_proven_optima():
+    pd = pytest.importorskip("pandas")
+    import plots
+    bench = load_benchmark()
+    df = pd.DataFrame({
+        "name": ["a", "a", "b", "b", "c"], "k": [4, 4, 4, 4, 3],
+        "method": ["beam", "milp", "beam", "milp", "guillotine"],
+        "relative": [0.3, 0.2, 0.4, 0.5, 0.1],
+        "solver_status": [None, "optimal", None, "time_limit", None]})
+    best = plots.best_known(df, bench.is_exact)
+    assert best.loc[("a", 4)].tolist() == [0.2, True, "MILP"]
+    assert best.loc[("b", 4)].tolist() == [0.4, False, ""]     # nothing proven: best found
+    assert best.loc[("c", 3)].tolist() == [0.1, True, "exact"]  # guillotine is exact for k <= 3
+
+
+def test_run_with_reference(tmp_path):
+    """--reference: the optima of another run enter the summary and run.json."""
+    pytest.importorskip("matplotlib")
+    pytest.importorskip("scipy")
+    samples = tmp_path / "samples"
+    generate_all(samples, copies=1, levels=["mini"])
+    ref, out = tmp_path / "ref", tmp_path / "run"
+    common = [sys.executable, str(SCRIPT), "run", "--samples", str(samples), "--k", "4",
+              "--images", "0", "--groups", "families"]
+    subprocess.run(common + ["--method", "milp-highs", "--out", str(ref), "--no-charts"],
+                   capture_output=True, text=True, check=True)
+    done = subprocess.run(common + ["--method", "beam", "chords-merge", "--out", str(out),
+                                    "--reference", str(ref)],
+                          capture_output=True, text=True, check=True)
+    assert "with a proven optimum (here or in the reference runs)" in done.stdout
+    assert json.loads((out / "run.json").read_text())["reference"] == [str(ref)]
+    assert (out / "charts" / "k4.png").exists()
+    shown = subprocess.run([sys.executable, str(SCRIPT), "show", str(out)],
+                           capture_output=True, text=True, check=True)
+    assert "here or in the reference runs" in shown.stdout
+
+
+def test_split_by_optimum_only_where_both_parts_exist():
+    pd = pytest.importorskip("pandas")
+    import plots
+    df = pd.DataFrame({"k": [3, 3, 4, 4], "name": ["a", "b", "a", "b"], "variant": "beam"})
+    best = pd.DataFrame({"relative": [0.1, 0.2, 0.3, 0.4], "proven": [True, True, True, False]},
+                        index=pd.MultiIndex.from_tuples([("a", 3), ("b", 3), ("a", 4), ("b", 4)],
+                                                        names=["name", "k"]))
+    parts = plots.split_by_optimum(df, best)
+    assert set(parts) == {"optimum_proven", "optimum_unknown"}
+    assert parts["optimum_proven"][["k", "name"]].values.tolist() == [[4, "a"]]  # k = 3: all proven
+    assert parts["optimum_unknown"][["k", "name"]].values.tolist() == [[4, "b"]]
+    assert "without a proven optimum" in parts["optimum_unknown"].attrs["subset"]
+
+
+def test_charts_exclude_hides_a_variant_only_for_its_k(tmp_path, monkeypatch):
+    pytest.importorskip("pandas")
+    pytest.importorskip("matplotlib")
+    import plots
+    bench = load_benchmark()
+    assert bench.charts_exclude(tmp_path) == {}  # no run.json
+    samples, out = tmp_path / "samples", tmp_path / "run"
+    generate_all(samples, copies=1, levels=["mini"])
+    subprocess.run([sys.executable, str(SCRIPT), "run", "--samples", str(samples), "--k", "3", "4",
+                    "--images", "0", "--groups", "families", "--no-charts",
+                    "--method", "beam", "guillotine", "--out", str(out)],
+                   capture_output=True, text=True, check=True)
+    info = json.loads((out / "run.json").read_text())
+    (out / "run.json").write_text(json.dumps({**info, "charts_exclude": {"4": ["guillotine"]}}))
+    drawn = {}
+    def fake_save(df, folder, best=None):
+        if folder == out / "charts":
+            drawn.update({int(k): set(g["method"]) for k, g in df.groupby("k")})
+    monkeypatch.setattr(plots, "save_charts", fake_save)
+    bench.draw_charts(out)
+    assert drawn == {3: {"beam", "guillotine"}, 4: {"beam"}}
+
+
+def test_deleted_variants_are_recognised():
+    bench = load_benchmark()
+    assert bench._still_exists("beam") and bench._still_exists("milp")  # a method name too
+    assert bench._still_exists("beam:beam_width=50")
+    assert not bench._still_exists("greedy") and not bench._still_exists("chords-keep")

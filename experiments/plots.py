@@ -10,6 +10,11 @@ Each figure has four panels:
 In (b) and (d) every sample is a faint dot and each method has a line with the median
 per size range. A method keeps the same colour and marker in every figure.
 
+Optionally (``best=best_known(...)``) a dashed black line marks the **optimum** in the error
+panels (a), (c) and (d): the proven optimum of each sample (an exact method, or a MILP that
+reached "optimal", in this run or a reference run) or, where none is proven, the best
+solution found by any method. The legend says how many are proven.
+
 To compare means over the same samples, pass the rows through ``common_samples`` first
 (``benchmark.py`` does): for every k it keeps only the samples that every method solved.
 """
@@ -21,8 +26,9 @@ import numpy as np
 import pandas as pd
 
 # fixed order: the first method seen gets the first colour, and so on (never cycled)
-COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
-MARKERS = ["o", "s", "^", "D", "v", "P", "X", "*"]
+COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647",
+          "#8c564b", "#5f6b7a", "#0aa2c0", "#9e9a00", "#b3007d", "#1b3a8a", "#7cb342", "#d4a373"]
+MARKERS = ["o", "s", "^", "D", "v", "P", "X", "*", "h", "p"]
 TEXT, TEXT_2, GRID = "#191919", "#666666", "#e6e6e6"
 GROUP_ORDER = ["random", "families", "realistic", "reference"]
 
@@ -76,6 +82,28 @@ def common_samples(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def best_known(df: pd.DataFrame, is_exact) -> pd.DataFrame:
+    """Lowest relative error of every (sample, k), and whether it is a proven optimum.
+
+    ``df``: rows of one or several runs (``load_runs``). ``is_exact(method, k)``: True if the
+    method is always optimal for k. A MILP row proves the optimum when ``solver_status`` is
+    "optimal". Index (name, k); columns ``relative``, ``proven`` and ``source`` (who proved
+    it: "MILP" or "exact"; empty when nothing is proven).
+    """
+    status = df["solver_status"].astype(object).fillna("") if "solver_status" in df else pd.Series("", df.index)
+    exact = [is_exact(m, int(k)) for m, k in zip(df["method"], df["k"])]
+    proves = (status == "optimal") | ((status == "") & pd.Series(exact, index=df.index))
+    best = df.groupby(["name", "k"])["relative"].min().to_frame()
+    proven = df[proves].groupby(["name", "k"])["relative"].min()
+    best["proven"] = best.index.isin(proven.index)
+    best.loc[proven.index, "relative"] = proven
+    source = pd.Series(np.where(status == "optimal", "MILP", "exact"), index=df.index)
+    by = df[proves].assign(source=source[proves]).groupby(["name", "k"])["source"]
+    best["source"] = by.agg(lambda s: "MILP" if (s == "MILP").all() else "exact")
+    best["source"] = best["source"].fillna("")
+    return best
+
+
 def styles(variants) -> dict:
     """Colour and marker per variant, fixed by its position in ``variants.py``.
 
@@ -98,7 +126,9 @@ def styles(variants) -> dict:
         if v not in slots:
             slots[v] = next(free)
     ordered = sorted(names, key=lambda v: slots[v])
-    return {v: (COLORS[slots[v] % len(COLORS)], MARKERS[slots[v] % len(MARKERS)]) for v in ordered}
+    # past len(COLORS) the colours repeat, so the marker shifts: (colour, marker) stays unique
+    return {v: (COLORS[slots[v] % len(COLORS)],
+                MARKERS[(slots[v] + slots[v] // len(COLORS)) % len(MARKERS)]) for v in ordered}
 
 
 def _clean(ax, title: str) -> None:
@@ -158,8 +188,21 @@ def _median_line(ax, data: pd.DataFrame, column: str, edges, color, marker) -> N
             linewidth=2, markeredgecolor="white", markeredgewidth=1)
 
 
-def plot_k(df: pd.DataFrame, k: int, style: dict | None = None):
-    """Figure with the four panels for one value of k."""
+OPTIMUM_STYLE = {"color": TEXT, "linestyle": (0, (5, 3)), "linewidth": 1.4}
+
+
+def _optimum_of(data: pd.DataFrame, k: int, best: pd.DataFrame | None) -> pd.DataFrame | None:
+    """The best-known rows for the samples of ``data`` (None if nothing is proven)."""
+    if best is None:
+        return None
+    samples = data.drop_duplicates("name").set_index("name")[["cells", "group"]]
+    known = best[best.index.get_level_values("k") == k].droplevel("k")
+    out = samples.join(known, how="inner")
+    return out if out["proven"].any() else None
+
+
+def plot_k(df: pd.DataFrame, k: int, style: dict | None = None, best: pd.DataFrame | None = None):
+    """Figure with the four panels for one value of k (``best``: see ``best_known``)."""
     import matplotlib.pyplot as plt
 
     data = df[df["k"] == k]
@@ -168,6 +211,7 @@ def plot_k(df: pd.DataFrame, k: int, style: dict | None = None):
     fig, axes = plt.subplots(2, 2, figsize=(12, 8.5))
     (a, b), (c, d) = axes
     edges = np.geomspace(data["cells"].min(), data["cells"].max() + 1, 9)
+    optimum = _optimum_of(data, k, best)
 
     # (a) error vs time
     points = {}
@@ -180,6 +224,8 @@ def plot_k(df: pd.DataFrame, k: int, style: dict | None = None):
     for names, (x, y) in _label_groups(points):  # nearly equal points share one label
         a.annotate(", ".join(names), (x, y), xytext=(7, 5), textcoords="offset points",
                    fontsize=8, color=TEXT)
+    if optimum is not None:
+        a.axhline(optimum["relative"].mean(), zorder=2, **OPTIMUM_STYLE)
     a.set_xscale("log")
     a.margins(x=0.2, y=0.15)
     _plain_log_ticks(a.xaxis)
@@ -197,6 +243,13 @@ def plot_k(df: pd.DataFrame, k: int, style: dict | None = None):
             _median_line(ax, g, column, edges, color, marker)
         ax.set_xscale("log")
         ax.set_xlabel("matrix size N·C (cells, log scale)")
+    if optimum is not None:
+        ranges = pd.cut(optimum["cells"], edges, include_lowest=True)
+        line = optimum.groupby(ranges, observed=True).agg(
+            x=("cells", lambda c: float(np.exp(np.log(c).mean()))), y=("relative", "median"),
+            n=("relative", "size"))
+        line = line[line["n"] >= 3]
+        d.plot(line["x"], line["y"], zorder=4, **OPTIMUM_STYLE)
     b.set_yscale("log")
     for axis in (b.xaxis, b.yaxis, d.xaxis):
         _plain_log_ticks(axis)
@@ -215,6 +268,11 @@ def plot_k(df: pd.DataFrame, k: int, style: dict | None = None):
         means = data[data["variant"] == v].groupby("group")["relative"].mean()
         c.bar(x + (i - (len(variants) - 1) / 2) * width, [means.get(g, np.nan) for g in groups],
               width=width * 0.9, color=style[v][0], label=v)
+    if optimum is not None:
+        per_group = optimum.groupby("group")["relative"].mean()
+        for i, g in enumerate(groups):
+            if g in per_group:
+                c.hlines(per_group[g], i - 0.45, i + 0.45, zorder=3, **OPTIMUM_STYLE)
     sizes = data.drop_duplicates("name").groupby("group").size()
     c.set_xticks(x, [f"{g}\n(n={sizes.get(g, 0)})" for g in groups])
     c.set_ylabel("mean relative error")
@@ -225,19 +283,59 @@ def plot_k(df: pd.DataFrame, k: int, style: dict | None = None):
     from matplotlib.lines import Line2D
     handles = [Line2D([], [], color=style[v][0], marker=style[v][1], linewidth=2, label=v)
                for v in variants]
-    fig.legend(handles=handles, loc="lower center", ncol=min(len(variants), 6), frameon=False,
+    if optimum is not None:
+        proven, n = int(optimum["proven"].sum()), len(optimum)
+        sources = sorted(set(optimum.loc[optimum["proven"], "source"]))
+        if sources == ["MILP"]:
+            who = "from the MILP"
+        elif sources == ["exact"]:
+            who = "from an exact method"
+        else:
+            who = "from the MILP or an exact method"
+        label = (f"optimum ({who})" if proven == n
+                 else f"optimum ({who}, proven in {proven}/{n}; else best found)")
+        handles.append(Line2D([], [], label=label, **OPTIMUM_STYLE))
+    fig.legend(handles=handles, loc="lower center", ncol=min(len(handles), 6), frameon=False,
                fontsize=9)
     title = f"k = {k} · {len(data['name'].unique())} samples"
     left_out = df.attrs.get("left_out", {}).get(k)
     if left_out is not None:
         title += f" solved by every method ({left_out} left out)"
+    if df.attrs.get("subset"):
+        title += f" · {df.attrs['subset']}"
     fig.suptitle(title, x=0.01, ha="left", fontsize=13, color=TEXT)
     fig.tight_layout(rect=(0, 0.05, 1, 0.97))
     return fig
 
 
-def save_charts(df: pd.DataFrame, folder: Path) -> list[Path]:
-    """One PNG per k in ``folder`` (``k1.png``, ``k2.png``...)."""
+SPLIT_FOLDERS = {True: ("optimum_proven", "only the samples with a proven optimum"),
+                 False: ("optimum_unknown", "only the samples without a proven optimum")}
+
+
+def split_by_optimum(df: pd.DataFrame, best: pd.DataFrame) -> dict:
+    """{folder name: rows} splitting each k into the samples with and without a proven
+    optimum, only for the k where both parts exist (e.g. a MILP that skipped the largest
+    models). Each part keeps ``df.attrs`` plus ``attrs["subset"]`` (a title for the charts)."""
+    parts = {}
+    for k, data in df.groupby("k"):
+        known = best[best.index.get_level_values("k") == k].droplevel("k")["proven"]
+        proven = data["name"].map(known).fillna(False).astype(bool)
+        if proven.all() or not proven.any():
+            continue
+        for flag in (True, False):
+            parts.setdefault(SPLIT_FOLDERS[flag][0], []).append(data[proven == flag])
+    out = {}
+    for flag in (True, False):
+        folder, subset = SPLIT_FOLDERS[flag]
+        if folder in parts:
+            frame = pd.concat(parts[folder])
+            frame.attrs = {**df.attrs, "subset": subset}
+            out[folder] = frame
+    return out
+
+
+def save_charts(df: pd.DataFrame, folder: Path, best: pd.DataFrame | None = None) -> list[Path]:
+    """One PNG per k in ``folder`` (``k1.png``, ``k2.png``...); ``best``: see ``best_known``."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -246,7 +344,7 @@ def save_charts(df: pd.DataFrame, folder: Path) -> list[Path]:
     style = styles(df["variant"])
     paths = []
     for k in sorted(df["k"].unique()):
-        fig = plot_k(df, int(k), style)
+        fig = plot_k(df, int(k), style, best)
         path = folder / f"k{int(k)}.png"
         fig.savefig(path, dpi=110)
         plt.close(fig)

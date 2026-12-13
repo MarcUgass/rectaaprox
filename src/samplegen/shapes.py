@@ -1,7 +1,7 @@
-"""Shape builders for synthetic samples (docs/definitions/sample.md, section 4).
+"""Shape builders for synthetic samples (samples/synthetic/README.md, section 3).
 
 Every builder returns a boolean matrix whose 1s are a single piece, without holes,
-touching the 4 borders (common rules 1-3). Realism limits (minimum thickness and
+touching the 4 borders (rules 1-3 in section 1 there). Realism limits (minimum thickness and
 fill) are applied where they make sense; see ``realism_problems``.
 """
 
@@ -17,7 +17,7 @@ from samplegen.config import (
     CUT_EDGE_FREE, CUT_FRACTION, MIN_FILL, MIN_THICKNESS, MIN_THICKNESS_FRACTION,
     NOTCH_MAX_DEPTH,
 )
-from samplegen.kzero import k_zero
+from rectapprox.kzero import k_zero
 
 MAX_ATTEMPTS = 10_000
 

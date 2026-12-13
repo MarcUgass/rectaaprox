@@ -25,8 +25,8 @@ from rectapprox.solve import METHODS, default_method
 # name: (method of solve, options). Every option is written, so that a change of a
 # default in the library never changes what a name means (a test checks it).
 VARIANTS = {
-    # exact solvers, as solve uses them by default: k = 1 with Kadane's method and the
-    # matrix compressed first. ("exact" meant the brute force for k = 1 before 2026-11-27
+    # exact solvers (method "exact" = "guillotine" limited to k <= 3, where it is optimal):
+    # k = 1 with Kadane's method and the matrix compressed first. ("exact" meant the brute force for k = 1 before 2026-11-27
     # and no compression before 2026-11-30: see the run.json of older runs.)
     "exact": ("exact", {"k1_algorithm": "kadane", "compress": True}),
     # All the variants run on the compressed matrix (identical consecutive rows and columns
@@ -51,6 +51,19 @@ VARIANTS = {
     # MILP without the rectangles that have a border not adding gain (same optimum, fewer variables)
     "milp-reduce": ("milp", {"backend": "highs", "time_limit": 60.0, "threads": None, "compress": True,
                              "reduce": True, "max_variables": 50000}),
+    # straight cuts for any k: the exact solvers for k <= 3, then the table over every region
+    # (best solution that straight cuts can separate; it can miss "pinwheels")
+    "guillotine": ("guillotine", {"k1_algorithm": "kadane", "compress": True}),
+    # cut the shape along chords into its k_zero rectangles (error 0 if k >= k_zero), then
+    # drop / merge pieces step by step down to k. (The other option, "chords-keep" = keep the
+    # k pieces with the most gain as they are, lost by far and was deleted on 2026-12-11; its
+    # rows stay in results/.)
+    "chords-merge": ("chords", {"merge": "greedy", "compress": True}),
+    # the same partition, then the best of: groups of consecutive bands (horizontal, then
+    # vertical; dynamic programme) and the greedy merge above
+    "chords-chain": ("chords", {"merge": "chain", "compress": True}),
+    # best strip of every row (or column), then drop / join neighbours down to k
+    "strips": ("strips", {"compress": True}),
 }
 
 
@@ -116,6 +129,7 @@ OPTIONS_USED = {
     # nothing to look ahead to (score)
     # (compress counts for every k: on ties it may pick another rectangle)
     "beam": lambda k, options: (["beam_width", "score"] if k >= 2 else []) + ["compress"],
+    "guillotine": lambda k, options: (["k1_algorithm"] if k == 1 else []) + ["compress"],
     # threads is only passed to cpsat
     "milp": lambda k, options: ["backend", "time_limit", "compress", "reduce", "max_variables"]
     + (["threads"] if options.get("backend") == "cpsat" else []),

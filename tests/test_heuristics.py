@@ -92,3 +92,39 @@ def test_optimistic_score_matches_exact_for_k2():
 def test_unknown_score():
     with pytest.raises(ValueError):
         beam_search(M, 2, score="unknown")
+
+
+def _band_candidates_all_pairs(sat):
+    """The candidates computed the slow way: every pair (lo, hi) of every band."""
+    s = sat.table
+    n_rows, n_cols = sat.shape
+    found = {}
+    c1_grid, c2_grid = np.triu_indices(n_cols + 1, k=1)
+    for r1 in range(n_rows):
+        for r2 in range(r1 + 1, n_rows + 1):
+            g = (s[r2] - s[r1])[c2_grid] - (s[r2] - s[r1])[c1_grid]
+            i = int(np.argmax(g))
+            if g[i] > 0:
+                found[(r1, r2, int(c1_grid[i]), int(c2_grid[i]))] = g[i]
+    r1_grid, r2_grid = np.triu_indices(n_rows + 1, k=1)
+    for c1 in range(n_cols):
+        for c2 in range(c1 + 1, n_cols + 1):
+            g = (s[:, c2] - s[:, c1])[r2_grid] - (s[:, c2] - s[:, c1])[r1_grid]
+            i = int(np.argmax(g))
+            if g[i] > 0:
+                found[(int(r1_grid[i]), int(r2_grid[i]), c1, c2)] = g[i]
+    return found
+
+
+def test_band_candidates_same_as_trying_every_pair():
+    from rectapprox.sat import SummedAreaTable
+    from rectapprox.solvers.beam.search import band_candidates
+    rng = np.random.default_rng(5)
+    cases = [(s.M, None) for s in load_samples("samples/synthetic", level="small")]
+    cases += [(rng.random((n, c)) < 0.6, rng.integers(1, 4, (n, c)))  # ties and weights
+              for n, c in rng.integers(1, 9, (100, 2))]
+    for m, w in cases:
+        sat = SummedAreaTable(m, w)
+        pool, gains = band_candidates(sat)
+        expected = _band_candidates_all_pairs(sat)
+        assert {tuple(int(v) for v in r): g for r, g in zip(pool, gains)} == expected

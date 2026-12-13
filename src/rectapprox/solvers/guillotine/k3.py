@@ -29,7 +29,7 @@ import numpy as np
 
 from rectapprox.rectangle import Rectangle
 from rectapprox.sat import SummedAreaTable
-from rectapprox.solvers.exact.k2 import _ends, _starts
+from rectapprox.solvers.guillotine.k2 import _ends, _starts
 
 
 class _Table:

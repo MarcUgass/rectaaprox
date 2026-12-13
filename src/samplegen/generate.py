@@ -1,4 +1,4 @@
-"""Build the whole set of samples (docs/definitions/sample.md, section 6)."""
+"""Build the whole set of samples (samples/synthetic/README.md, section 5)."""
 
 import zlib
 from dataclasses import dataclass
@@ -8,7 +8,7 @@ import numpy as np
 
 from samplegen import config
 from samplegen.io import JSON_DIR, write_index, write_sample
-from samplegen.kzero import k_zero
+from rectapprox.kzero import k_zero
 from samplegen.reference import REFERENCE_SAMPLES
 from samplegen.sample import SYNTHETIC, Sample
 from samplegen.shapes import (

@@ -82,7 +82,7 @@ U shape        r = 2, g = 0  →  k_zero = 3        cross          r = 4, g = 2 
                                                   . # .
 ```
 
-### How it is computed (`src/samplegen/kzero.py`)
+### How it is computed (`src/rectapprox/kzero.py`)
 
 1. **Classify every grid point.** At each point where grid lines cross, count how many of
    the 4 surrounding cells belong to the shape: 4 = inside, **3 = reflex corner**,

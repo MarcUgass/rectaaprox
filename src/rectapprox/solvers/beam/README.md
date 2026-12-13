@@ -103,20 +103,43 @@ solve(M, 3, method="beam", score="gain")                     # plain beam search
 solve(M, 3, method="beam", compress=False)                   # on the original matrix
 ```
 
-## Results (synthetic samples)
+## How the time is kept low
 
-All methods on the compressed matrix (the default):
+Three details, which do not change the result (checked on the 604 synthetic samples, k = 1..5,
+both scores):
 
-| k | beam | exact |
-|---|---|---|
-| 2 | 12.7 % · 3.6 ms (= exact) | 12.7 % · 1.6 ms |
-| 3 | 7.05 % · 4.6 ms | **6.7 %** · 6.0 ms |
+- **Best rectangle of a band in one pass.** With the running sums of a band, the gain of the
+  range `lo:hi` is `sum[hi] − sum[lo]`. For each `lo` the best `hi` is where the running sum is
+  largest to its right, and "largest to the right" is computed for every position in one pass
+  from the right. So a band costs C steps instead of trying the C²/2 pairs, and all bands are
+  done at once with numpy.
+- **Table of compatible candidates** (do they overlap?) built with small integers and
+  in-place operations: the same comparisons, much less memory to go through.
+- **Look-ahead:** the candidates are sorted by gain, so the best one a partial solution can
+  still take is simply the first one allowed (no need to look at all of them).
 
-(mean relative error · mean time per sample). Perfect covers found when the shape allows
-them (`k ≥ k_zero`), k = 3: exact 188/188, beam 184/188. On the original
-(uncompressed) matrix beam got 7.31 % in 25.7 ms. With `score="gain"` (`beam-plain`) the
-error is 8.1 % on the compressed matrix (9.7 % on the original one).
+Mean time per run on the synthetic samples (k = 1..5): 3.7 → 2.2 ms; on the 65 samples with
+more than 500 candidates, k = 3: 34 → 16 ms on average, at most 101 → 42 ms.
 
-For k ≤ 3 the exact solver gives the optimum, so beam can only tie with it. Beam is the
-method to use for **k ≥ 4**, where no exact solver exists: it works for any `k`, but does
-not guarantee the optimum (a needed piece may still be pruned in an intermediate step).
+## Results
+
+604 synthetic samples on the compressed matrix (the default), mean relative error · mean time;
+run [`results/Synthetic/`](../../../../results/Synthetic/). The last column counts the samples
+where beam reaches the proven optimum.
+
+| k | `beam` | `strips` | `guillotine` | beam at the optimum |
+|---|---|---|---|---|
+| 1 | 26.6 % · 1.2 ms | 26.9 % · 0.5 ms | 26.6 % · 0.3 ms | 604 / 604 |
+| 2 | 12.7 % · 1.8 ms | 13.0 % · 0.5 ms | 12.7 % · 1.4 ms | 604 / 604 |
+| 3 | 7.0 % · 2.4 ms | 7.3 % · 0.5 ms | 6.7 % · 5.1 ms | 483 / 604 |
+| 4 | 4.9 % · 2.7 ms | 4.5 % · 0.5 ms | 3.8 % · 34 ms | 367 / 545 |
+| 5 | 4.0 % · 2.8 ms | 3.1 % · 0.4 ms | 2.5 % · 54 ms | 329 / 545 |
+
+- **k = 1, 2:** always optimal.
+- **k = 3:** close to the optimum, in half the time of `guillotine` (which is optimal).
+- **k ≥ 4:** a needed piece may be pruned in an intermediate step, and it gets worse as k
+  grows. [`strips`](../strips/README.md) has a lower mean error there and is faster.
+- A shape that can be covered exactly (`k ≥ k_zero`) is not always covered without error: beam
+  misses 4 samples with k = 3, 33 with k = 4 and 50 with k = 5.
+
+With `score="gain"` (`beam-plain`) the error is 8.1 % for k = 3 and 6.3 % for k = 4.

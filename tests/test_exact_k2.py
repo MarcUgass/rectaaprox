@@ -74,4 +74,4 @@ def test_never_worse_than_k1_and_exact_when_k_zero_at_most_2():
 
 
 def test_solve_k2():
-    assert solve(M, 2) == solve(M, 2, method="exact") == exact_k2(M)
+    assert solve(M, 2, method="exact") == exact_k2(M)

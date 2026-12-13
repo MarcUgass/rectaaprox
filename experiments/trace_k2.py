@@ -6,7 +6,7 @@ Usage (from the project root):
     .venv/bin/python experiments/trace_k2.py --matrix "110,110,000,000,011"     # rows separated by commas
     .venv/bin/python experiments/trace_k2.py --sample samples/synthetic/json/reference_stairs.json
 
-It repeats the steps of ``rectapprox.solvers.exact.k2`` and prints what is inside the
+It repeats the steps of ``rectapprox.solvers.guillotine.k2`` and prints what is inside the
 notebooks; the final solution is checked against ``exact_k2`` itself. (When the matrix has
 fewer columns than rows, ``exact_k2`` works on the transpose because it is cheaper; the
 trace always shows the matrix as given. The optimum is the same.)
@@ -19,7 +19,7 @@ import numpy as np
 from rectapprox import evaluate
 from rectapprox.sat import SummedAreaTable
 from rectapprox.solvers import exact_k2
-from rectapprox.solvers.exact.k2 import _ends, _Notebook, _starts
+from rectapprox.solvers.guillotine.k2 import _ends, _Notebook, _starts
 
 EXAMPLE = "110,110,011,011" #OTHER EXAMPLE (NO TOCHING)= "110,110,000,000,011" 
 
