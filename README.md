@@ -33,11 +33,10 @@ in speed and in how close they get to the optimum:
 
 | `method` | k | Optimal? | Idea |
 |---|---|---|---|
-| `"guillotine"` | any | k ≤ 3: yes · k ≥ 4: nearly always | straight cuts (`"exact"` is the same, limited to k ≤ 3) |
+| [`"guillotine"`](src/rectapprox/solvers/guillotine/README.md) | any | k ≤ 3: yes · k ≥ 4: nearly always | straight cuts |
 | [`"strips"`](src/rectapprox/solvers/strips/README.md) (= `"auto"`, the default) | any | no | one strip per row or column, then join neighbours down to k |
-| `"beam"` | any | k ≤ 2: yes | add rectangles one by one, keeping the best partial solutions |
-| `"chords"` | any | if k ≥ `k_zero` (error 0) | cut the shape into its fewest rectangles, then merge down to k |
-| `"milp"` | any | yes, if it finishes in time | integer programming with an optional solver; a reference |
+| [`"chords"`](src/rectapprox/solvers/chords/README.md) | any | if k ≥ `k_zero` (error 0) | cut the shape into its fewest rectangles, then merge down to k |
+| [`"milp"`](src/rectapprox/solvers/milp/README.md) | any | yes, if it finishes in time | integer programming with an optional solver |
 
 **Which one to use:** the default, `"strips"`, takes about 0.5 ms for any k. For k ≤ 3, choose
 `"guillotine"` if you need the guaranteed optimum (a few ms). Each method is explained in
@@ -45,8 +44,7 @@ in speed and in how close they get to the optimum:
 
 ### Strips in short
 
-The fastest method for k ≥ 2, and the one with the lowest error among the fast ones for k = 4
-and 5:
+The fastest method, close to the optimum:
 
 ```
 1. best strip of every row     2. join neighbours, always the cheapest pair, until k are left
@@ -67,45 +65,6 @@ same is done by columns, and the better solution is returned. The time is propor
 number of cells of the matrix and does not grow with k.
 [Full explanation](src/rectapprox/solvers/strips/README.md).
 
-## Results
-
-Mean relative error · mean time per instance, on the compressed matrix (the default).
-
-**Synthetic instances** (604, up to 50 × 50; run `results/Synthetic/`):
-
-| k | `guillotine` | `strips` | `beam` | `chords` |
-|---|---|---|---|---|
-| 1 | **26.6 %** · 0.3 ms | 26.9 % · 0.5 ms | **26.6 %** · 1.2 ms | 32.8 % · 1.9 ms |
-| 2 | **12.7 %** · 1.4 ms | 13.0 % · 0.5 ms | **12.7 %** · 1.8 ms | 16.4 % · 1.9 ms |
-| 3 | **6.7 %** · 5.1 ms | 7.3 % · 0.5 ms | 7.0 % · 2.4 ms | 8.7 % · 1.9 ms |
-| 4 | **3.8 %** · 34 ms | 4.5 % · 0.5 ms | 4.9 % · 2.7 ms | 5.1 % · 1.9 ms |
-| 5 | **2.5 %** · 54 ms | 3.1 % · 0.4 ms | 4.0 % · 2.8 ms | 3.3 % · 1.9 ms |
-
-For k ≤ 3 the error of `guillotine` is the optimum. For k = 4 and 5 the optimum was proven by a
-MILP solver in 545 instances: it is the **dashed line** in the charts of `results/Synthetic/`. The
-other 59, large shapes with staircase edges, are too big for it, and there the line uses the best
-solution found. Instances solved to the proven optimum:
-
-| k | `guillotine` | `strips` | `beam` | `chords` | out of |
-|---|---|---|---|---|---|
-| 3 | 604 | 412 | 483 | 308 | 604 |
-| 4 | 545 | 424 | 367 | 352 | 545 |
-| 5 | 539 | 446 | 329 | 395 | 545 |
-
-**FloorSet-Prime blocks** (6,398; run `results/FloorSet-Prime/`):
-
-| k | `guillotine` | `strips` | `beam` | `chords` |
-|---|---|---|---|---|
-| 1 | 8.7 % · 0.2 ms | 8.7 % · 0.3 ms | 8.7 % · 0.5 ms | 10.3 % · 0.6 ms |
-| 2 | 0.3 % · 0.5 ms | 0.3 % · 0.3 ms | 0.3 % · 0.6 ms | 0.4 % · 0.6 ms |
-| 3 | 0 % · 1.2 ms | 0 % · 0.3 ms | 0 % · 0.6 ms | 0 % · 0.6 ms |
-
-These blocks are much easier: 61 % are plain rectangles and all of them can be covered exactly
-with at most 3.
-
-How the methods improved step by step is in the
-[history of improvements](src/rectapprox/solvers/README.md#history-of-improvements).
-
 ## Status
 
 | Feature | Status |
@@ -114,7 +73,8 @@ How the methods improved step by step is in the
 | Choosing k automatically: `solve(M)` uses as many rectangles as needed for error 0 (`k_zero`), at most `max_k = 4` | ✅ available |
 | Error evaluation, shape checks, compression | ✅ available |
 | A criterion for k that balances error and number of rectangles | planned |
-| Non-uniform weights in the test instances | planned (the library already accepts them) |
+| Weights from the Hanan grid (cell weight = height × width) | planned (the library already accepts weights) |
+| New test instances | in preparation |
 
 ## Installation
 
@@ -177,9 +137,9 @@ for r in rects:
 | `matrix` | 2D array-like of 0/1 or booleans (lists or numpy). Row 0 is the top row. `1` = module cell, `0` = anything else. It may have a margin of 0s around the module. |
 | `k` | Maximum number of rectangles (integer ≥ 1). `None` (default): chosen from the shape, `min(k_zero, max_k)`, where `k_zero` is the fewest rectangles that cover the module exactly (`k_zero(matrix)`, also `choose_k(matrix, max_k)`). If `k_zero` is not defined (several pieces, holes), `max_k` is used. |
 | `weights` | Optional, same shape as the matrix, all values > 0: the cost of each cell. `None` = every cell weighs 1. |
-| `method` | Algorithm: `"auto"` (default: today `"strips"` for every k), `"guillotine"`, `"exact"` (the same, only k = 1, 2, 3), `"strips"`, `"beam"`, `"chords"` or `"milp"` (needs `pip install -e ".[milp]"`). See [Methods](#methods). |
+| `method` | Algorithm: `"auto"` (default: today `"strips"` for every k), `"guillotine"`, `"strips"`, `"chords"` or `"milp"` (needs `pip install -e ".[milp]"`). See [Methods](#methods). |
 | `max_k` | Upper limit for `k` when `k` is not given (default 4). |
-| `**options` | Settings of the chosen method, e.g. `solve(M, 3, method="beam", beam_width=20)`. |
+| `**options` | Settings of the chosen method, e.g. `solve(M, 6, method="milp", time_limit=1)`. |
 
 The algorithms are designed for a module that is a single piece without holes (a simple
 rectilinear polygon), which can be checked with `is_simple_module(matrix)`.
@@ -222,21 +182,15 @@ It raises an error if the rectangles overlap or do not fit in the matrix.
 
 ## Test instances
 
-The repository includes tools to build test instances (a synthetic generator and a
-converter for the public FloorSet-Prime dataset). Each instance stores `k_zero`, the
-minimum number of rectangles that cover it exactly, i.e. how hard it is. See
-[`samples/README.md`](samples/README.md).
-
-```bash
-.venv/bin/python -m samplegen synthetic --clean
-```
+The format of the test instances (one JSON file per instance, with its matrix, weights and
+`k_zero`) and the tools to read and write them (`src/samplegen/`) are described in
+[`samples/README.md`](samples/README.md). A new set of instances is in preparation.
 
 ## Development
 
 ```bash
 .venv/bin/pip install -e ".[dev,experiments]"
 .venv/bin/pytest                                   # run the tests
-.venv/bin/python experiments/render_samples.py     # overview images of the samples
 ```
 
 ### Evaluating algorithms
@@ -244,48 +198,31 @@ minimum number of rectangles that cover it exactly, i.e. how hard it is. See
 `experiments/benchmark.py` runs one or several methods and values of `k` on sets of test
 instances and reports the error and running time. Methods are given by the names of
 **variants** defined in `experiments/variants.py`: each name is a method of `solve` with all
-its options written out (`guillotine`, `strips`, `beam`, `beam-plain`, `chords-merge`, `milp-highs`…), so its
-meaning never changes. `beam` and `beam-plain` only differ in how the beam ranks partial
-solutions: `beam` uses `score="optimistic"` (the default: gain + the best candidate it can
-still take) and `beam-plain` uses `score="gain"` (gain only); see
-[`src/rectapprox/solvers/beam/README.md`](src/rectapprox/solvers/beam/README.md#score-optimistic-default-vs-gain). To try a modification of an algorithm, add it as a new option value
-in the solver and a new line in `variants.py`, then compare the variants side by side.
-When two variants would compute exactly the same for some `k` (for instance, an option that
-only matters for `k = 1`), only the first one is run and the summary says so.
+its options written out (`guillotine`, `strips`, `chords`, `milp-highs`…), so its meaning never
+changes. To try a modification of an algorithm, add it as a new option value in the solver
+and a new line in `variants.py`, then compare the variants side by side. When two variants
+would compute exactly the same for some `k` (for instance, an option the method ignores), only
+the first one is run and the summary says so.
 
 ```bash
-.venv/bin/python experiments/benchmark.py run --samples samples/synthetic --k 1
-.venv/bin/python experiments/benchmark.py run --samples samples/synthetic --k 1 2 3 --method guillotine strips beam
-.venv/bin/python experiments/benchmark.py run --k 2 --method beam beam:beam_width=50   # one-off option
-.venv/bin/python experiments/benchmark.py run --samples samples/synthetic --k 1 --groups families realistic
-.venv/bin/python experiments/benchmark.py run --k 4 5 --method strips beam --reference results/<milp-run>   # optima from a MILP run
+.venv/bin/python experiments/benchmark.py run --samples samples/<source> --k 1 2 3 --method guillotine strips chords
+.venv/bin/python experiments/benchmark.py run --samples samples/<source> --k 4 --method strips milp-highs:time_limit=1   # one-off option
 .venv/bin/python experiments/benchmark.py show results/<run-folder>
 ```
 
 Each run writes `results/<date>_<methods>_k<ks>/` with `run.json` (what was run: command,
-code version, every option of every variant), `results.csv` (one row per instance,
-`k` and method), `summary.txt` (mean error per group of shapes and size level, Spearman correlation between
-`k_zero` and the error, summary per size level and shape family, including a check
-that the error is 0 whenever `k ≥ k_zero`, and a side-by-side comparison of methods) and
-images in `png/all/` and `png/<group>/` (worst solutions, best ones with error > 0, and
-some random ones) and `charts/k<k>.png` (method comparison: error vs time, time and error
-vs matrix size, error per group of instances; a dashed line marks the optimum where an
-exact method or a MILP proved it, in this run or in the `--reference` runs, and the best
-solution found elsewhere). `experiments/compare_methods.ipynb` shows the
-same comparison for one or several runs, one section per `k`, plus more detail (misses,
-group × size table, error against `k_zero`).
-
-Runs included in the repository:
-
-| Folder | Contents |
-|---|---|
-| `results/Synthetic/` | `guillotine`, `strips`, `beam` and `chords` on the synthetic instances, k = 1 to 5. In the charts, the dashed line is the optimum (from `guillotine` for k ≤ 3, from the MILP for k = 4 and 5). The charts of k = 4 and 5 leave out `guillotine`, whose rows are in `results.csv` |
-| `results/FloorSet-Prime/` | the same methods on the FloorSet-Prime blocks, k = 1 to 3 |
+code version, every option of every variant), `results.csv` (one row per instance, `k` and
+method), `summary.txt` (summary per size level and per `k_zero`, with a check that the error
+is 0 whenever `k ≥ k_zero`, and a side-by-side comparison of methods, also against the
+optimum where an exact method or a MILP proved it), images in `png/` (worst solutions, best
+ones with error > 0, and some random ones) and `charts/k<k>.png` (error vs time, time and
+error vs matrix size, error per source; a dashed line marks the optimum).
+`experiments/compare_methods.ipynb` shows the same comparison for one or several runs.
 
 ```
 src/rectapprox/   the library (only depends on numpy)
-src/samplegen/    test-instance generation and converters (not needed to use the library)
+src/samplegen/    test-instance files: format, reading and writing (not needed to use the library)
 tests/            automated tests
-experiments/      benchmark, variants, charts, notebooks, visualisation
+experiments/      benchmark, variants, charts, notebook
 samples/          test instances, one folder per source
 ```

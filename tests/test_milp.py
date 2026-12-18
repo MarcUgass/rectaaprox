@@ -46,7 +46,7 @@ def test_same_as_the_exact_solvers(backend):
             continue
         w = None if i % 2 else rng.integers(1, 4, size=m.shape).astype(float)
         for k in (1, 2, 3):
-            exact = solve(m, k, w, method="exact")
+            exact = solve(m, k, w, method="guillotine")  # exact for k <= 3
             rects = solve(m, k, w, method="milp", backend=backend)
             assert evaluate(m, rects, w).total == evaluate(m, exact, w).total
             assert len(rects) == len(exact)
@@ -59,7 +59,7 @@ def test_float_weights(backend):
     m = rng.random((5, 6)) < 0.6
     w = rng.uniform(0.5, 2.0, size=m.shape)
     rects = solve(m, 3, w, method="milp", backend=backend)
-    best = evaluate(m, solve(m, 3, w, method="exact"), w).total
+    best = evaluate(m, solve(m, 3, w, method="guillotine"), w).total
     assert evaluate(m, rects, w).total == pytest.approx(best)
 
 

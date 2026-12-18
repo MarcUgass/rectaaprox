@@ -1,4 +1,4 @@
-"""Reference samples: hand-made examples that are not generated (samples/synthetic/README.md, section 6)."""
+"""Reference samples: hand-made examples that are not generated."""
 
 import numpy as np
 

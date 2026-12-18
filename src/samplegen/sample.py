@@ -6,8 +6,7 @@ import numpy as np
 
 # Where a sample comes from. Each source has its own folder: samples/<source>/
 SYNTHETIC = "synthetic"  # our shape generator
-REFERENCE = "reference"  # hand-made examples (stored with the synthetic samples)
-FLOORSET = "floorset"  # converted from the FloorSet-Prime dataset
+REFERENCE = "reference"  # hand-made examples
 
 
 @dataclass(eq=False)

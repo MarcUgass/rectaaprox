@@ -119,7 +119,7 @@ cells on the right. Strips are always a single range, and rows without any modul
 no strip.
 
 The running sums of every row come from the `SummedAreaTable`, and numpy handles all the rows
-at once (`best_ranges` in `rectapprox/ranges.py`, shared with `beam`).
+at once (`best_ranges` in `rectapprox/ranges.py`).
 
 ---
 
@@ -178,14 +178,14 @@ With both directions the total is O(N·M + N² + M²), which for matrices that a
 square is **O(N·M): proportional to the number of cells**. Time on a round shape that does
 not compress (no two equal rows), k = 4:
 
-| Matrix | `strips` | `beam` |
-|---|---|---|
-| 25 × 25 | 0.8 ms | 3.6 ms |
-| 50 × 50 | 1.3 ms | 20 ms |
-| 100 × 100 | 3.4 ms | 213 ms |
-| 200 × 200 | 10 ms | – |
-| 400 × 400 | 33 ms | – |
-| 800 × 800 | 117 ms | – |
+| Matrix | `strips` |
+|---|---|
+| 25 × 25 | 0.8 ms |
+| 50 × 50 | 1.3 ms |
+| 100 × 100 | 3.4 ms |
+| 200 × 200 | 10 ms |
+| 400 × 400 | 33 ms |
+| 800 × 800 | 117 ms |
 
 **Why the time does not grow with k.** Going from N strips to k takes about N − k moves, so a
 larger k means *less* work. Methods that add rectangles one by one do the opposite.
@@ -269,34 +269,21 @@ Weights are supported, as in every method: `solve(M, 4, weights=A, method="strip
 
 ## Results
 
-**Synthetic samples** (604; run [`results/Synthetic/`](../../../../results/Synthetic/)), mean
-relative error · mean time:
+On the earlier set of 604 synthetic test shapes (up to 50 × 50), mean relative error · mean
+time:
 
-| k | `strips` | `beam` | `chords` | `guillotine` | `strips` at the optimum |
-|---|---|---|---|---|---|
-| 1 | 26.9 % · 0.5 ms | 26.6 % · 1.2 ms | 32.8 % · 1.9 ms | 26.6 % · 0.3 ms | 490 / 604 |
-| 2 | 13.0 % · 0.5 ms | 12.7 % · 1.8 ms | 16.4 % · 1.9 ms | 12.7 % · 1.4 ms | 456 / 604 |
-| 3 | 7.3 % · 0.5 ms | 7.0 % · 2.4 ms | 8.7 % · 1.9 ms | 6.7 % · 5.1 ms | 412 / 604 |
-| 4 | 4.5 % · 0.5 ms | 4.9 % · 2.7 ms | 5.1 % · 1.9 ms | 3.8 % · 34 ms | 424 / 545 |
-| 5 | 3.1 % · 0.4 ms | 4.0 % · 2.8 ms | 3.3 % · 1.9 ms | 2.5 % · 54 ms | 446 / 545 |
-
-(last column: out of the samples with a proven optimum.) The slowest sample takes 4 ms.
-`guillotine` is optimal for k ≤ 3.
-
-By group of samples, k = 4:
-
-| Group | `strips` | `beam` | `chords` | `guillotine` |
+| k | `strips` | `chords` | `guillotine` | `strips` at the optimum |
 |---|---|---|---|---|
-| families (L, T, U, E, stairs…) | 1.3 % | 1.2 % | 1.1 % | 0.9 % |
-| random | 6.0 % | 5.9 % | 5.9 % | 4.3 % |
-| realistic (cut corners) | **5.6 %** | 6.3 % | 6.9 % | 5.2 % |
+| 1 | 26.9 % · 0.5 ms | 32.8 % · 1.9 ms | 26.6 % · 0.3 ms | 490 / 604 |
+| 2 | 13.0 % · 0.5 ms | 16.4 % · 1.9 ms | 12.7 % · 1.4 ms | 456 / 604 |
+| 3 | 7.3 % · 0.5 ms | 8.7 % · 1.9 ms | 6.7 % · 5.1 ms | 412 / 604 |
+| 4 | 4.5 % · 0.5 ms | 5.1 % · 1.9 ms | 3.8 % · 34 ms | 424 / 545 |
+| 5 | 3.1 % · 0.4 ms | 3.3 % · 1.9 ms | 2.5 % · 54 ms | 446 / 545 |
 
-The advantage over `beam` comes from the realistic samples, whose staircase edges stack well.
-
-**FloorSet-Prime** (6,398 blocks; run
-[`results/FloorSet-Prime/`](../../../../results/FloorSet-Prime/)): the optimum in every block
-for k = 2 and 3 and in all but one for k = 1, in 0.3 ms. These shapes are simple (61 % are
-plain rectangles and none needs more than 3), so they say little about harder ones.
+(last column: out of the samples with a proven optimum.) The slowest sample took 4 ms.
+`guillotine` is optimal for k ≤ 3. On the blocks of the FloorSet-Prime test set (6,398, all
+simple: 61 % plain rectangles, none needing more than 3) it found the optimum in every block
+for k = 2 and 3 and in all but one for k = 1, in 0.3 ms.
 
 ---
 

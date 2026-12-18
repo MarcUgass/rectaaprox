@@ -6,31 +6,26 @@ Algorithms live in ``rectapprox.solvers``. Available methods (see ``METHODS``):
 - ``"auto"``: the default method, today ``"strips"`` for every k;
 - ``"guillotine"``: straight cuts, for any k: exact for k = 1, 2, 3 (fast dedicated
   solvers) and, from k = 4, the best solution that straight cuts can separate (it can miss
-  "pinwheel" solutions). Options: ``k1_algorithm`` = "kadane" (default) | "brute" chooses
-  how k = 1 is solved, both exact; ``compress`` (default True) first merges identical
-  consecutive rows and columns, see ``rectapprox.compress``: same optimum, smaller matrix;
-- ``"exact"``: the same as ``"guillotine"``, only for k = 1, 2, 3 (where it is optimal);
-- ``"beam"``: beam search heuristic for any k (options: ``beam_width``, ``score`` =
-  "optimistic" | "gain", ``compress`` default True);
+  "pinwheel" solutions);
 - ``"chords"``: cut the shape along chords into its fewest rectangles (error 0 when
-  k >= k_zero), then go down to k pieces (options: ``merge`` = "greedy": drop a piece or
-  merge two, whichever loses the least gain, | "chain": also groups of consecutive bands,
-  best of both; ``compress`` default True);
+  k >= k_zero), then drop a piece or merge two, whichever loses the least gain, down to k;
 - ``"strips"``: the best strip of every row (or column), then join neighbours down to k:
-  the fastest one for k >= 2 (option ``compress``, default True);
+  the fastest one;
 - ``"milp"``: exact for any k with a MILP solver, if it finishes in time (options:
   ``backend`` = "highs" | "cpsat" | "scip", ``time_limit`` (s), ``threads``,
-  ``compress`` default True, ``reduce``, ``max_variables``). The solvers are optional dependencies:
+  ``reduce``, ``max_variables``). The solvers are optional dependencies:
   ``pip install -e ".[milp]"``.
+
+Every method has the option ``compress`` (default True): it first merges identical
+consecutive rows and columns (``rectapprox.compress``): same optimum, smaller matrix.
 """
 
 import numpy as np
 
 from rectapprox.kzero import k_zero
 from rectapprox.rectangle import Rectangle
-from rectapprox.solvers.beam import beam_search
 from rectapprox.solvers.chords import chords
-from rectapprox.solvers.guillotine import exact, guillotine
+from rectapprox.solvers.guillotine import guillotine
 from rectapprox.solvers.milp import milp
 from rectapprox.solvers.strips import strips
 
@@ -40,12 +35,10 @@ DEFAULT_MAX_K = 4
 
 # name -> function(matrix, k, weights, **options) returning a list of rectangles
 METHODS = {
-    "exact": exact,
-    "beam": beam_search,
-    "milp": milp,
     "guillotine": guillotine,
     "chords": chords,
     "strips": strips,
+    "milp": milp,
 }
 
 
@@ -86,7 +79,7 @@ def solve(matrix, k: int | None = None, weights=None, method: str = "auto",
     ``method``: algorithm to use, ``"auto"`` (default method) or a name in ``METHODS``.
     ``max_k``: upper limit for ``k`` when it is not given (ignored otherwise).
     ``options``: extra settings of the chosen method, e.g.
-    ``solve(M, 3, method="beam", beam_width=20)``.
+    ``solve(M, 6, method="milp", time_limit=1)``.
 
     Returns a list of :class:`Rectangle` (Python-style bounds, so ``M[r.slices]``
     is the part covered by ``r``), minimizing the error measured by ``evaluate``.

@@ -1,12 +1,11 @@
 """Tests for method="chords": chord partition (k_zero pieces, error 0) and going down to k."""
 
 import numpy as np
-import pytest
 
 from rectapprox import Rectangle, evaluate, k_zero, solve
 from rectapprox.kzero import good_chords, non_crossing_chords
 from rectapprox.solvers.chords import chord_partition, chords
-from samplegen.io import load_samples
+from helpers import random_modules
 from samplegen.reference import reference_stairs
 
 M = reference_stairs().M  # k_zero = 5
@@ -19,8 +18,7 @@ def _check_partition(m):
 
 
 def test_partition_has_k_zero_pieces():
-    shapes = [s.M for s in load_samples("samples/synthetic", level="small")] + [M]
-    for m in shapes:
+    for m in random_modules(40, 8, 15, seed=1) + [M]:
         assert len(_check_partition(m)) == k_zero(m)
 
 
@@ -65,11 +63,11 @@ def test_error_zero_from_k_zero_on():
 
 
 def test_at_most_k_and_never_better_than_exact():
-    for s in load_samples("samples/synthetic", level="mini"):
+    for m in random_modules(60):
         for k in (1, 2, 3):
-            rects = chords(s.M, k)
+            rects = chords(m, k)
             assert len(rects) <= k
-            assert evaluate(s.M, rects).total >= evaluate(s.M, solve(s.M, k, method="exact")).total
+            assert evaluate(m, rects).total >= evaluate(m, solve(m, k, method="guillotine")).total
 
 
 def test_merge_step_by_step():
@@ -83,7 +81,7 @@ def test_merge_step_by_step():
     assert len(chord_partition(m)) == 4
     rects = chords(m, 2, compress=False)
     assert set(rects) == {Rectangle(0, 2, 0, 6), Rectangle(2, 6, 0, 4)}
-    assert evaluate(m, rects).total == 3 == evaluate(m, solve(m, 2, method="exact")).total
+    assert evaluate(m, rects).total == 3 == evaluate(m, solve(m, 2, method="guillotine")).total
 
 
 def test_compress_and_weights():
@@ -95,25 +93,9 @@ def test_compress_and_weights():
     evaluate(M, rects, w)
 
 
-def test_chain_never_worse_than_greedy():
-    shapes = [s.M for s in load_samples("samples/synthetic", level="small")] + [M]
-    for m in shapes:
+def test_error_zero_from_k_zero_on_random_modules():
+    for m in random_modules(40, 8, 15, seed=2):
         kz = k_zero(m)
-        for k in range(1, kz + 2):
-            greedy = chords(m, k, merge="greedy")
-            chain = chords(m, k, merge="chain")
-            assert len(chain) <= k
-            e_chain = evaluate(m, chain).total  # also checks they are disjoint
-            assert e_chain <= evaluate(m, greedy).total
-            if k >= kz:
-                assert e_chain == 0
-
-
-def test_chain_on_a_staircase():
-    # reference_stairs: the optimum for k = 2 is error 3; the bands of the staircase find it
-    assert evaluate(M, chords(M, 2, merge="chain")).total == 3
-
-
-def test_unknown_merge():
-    with pytest.raises(ValueError):
-        chords(M, 2, merge="nope")
+        for k in (kz, kz + 1):
+            rects = chords(m, k)
+            assert len(rects) == kz and evaluate(m, rects).total == 0

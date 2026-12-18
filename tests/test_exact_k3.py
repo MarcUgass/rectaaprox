@@ -8,8 +8,9 @@ import pytest
 from rectapprox import Rectangle as R
 from rectapprox import evaluate, solve
 from rectapprox.sat import SummedAreaTable
-from rectapprox.solvers import beam_search, exact_k2, exact_k3, kadane_k1
-from samplegen.io import load_samples
+from rectapprox import k_zero
+from rectapprox.solvers import exact_k2, exact_k3, kadane_k1, strips
+from helpers import random_modules
 from samplegen.reference import reference_stairs
 
 M = reference_stairs().M  # optimal errors: 6 (k=1), 3 (k=2), 2 (k=3)
@@ -85,12 +86,12 @@ def test_matches_first_cut_judge():
 
 
 def test_samples_perfect_when_possible_and_never_worse_than_others():
-    for s in load_samples("samples/synthetic", level="small"):
-        error = evaluate(s.M, exact_k3(s.M)).total
-        if s.k_zero <= 3:
-            assert error == 0, s.name
-        assert error <= evaluate(s.M, exact_k2(s.M)).total, s.name
-        assert error <= evaluate(s.M, beam_search(s.M, 3)).total, s.name
+    for m in random_modules(40, 8, 15, seed=1):
+        error = evaluate(m, exact_k3(m)).total
+        if k_zero(m) <= 3:
+            assert error == 0, m.astype(int)
+        assert error <= evaluate(m, exact_k2(m)).total, m.astype(int)
+        assert error <= evaluate(m, strips(m, 3)).total, m.astype(int)
 
 
 def test_fewer_rectangles_on_ties():
@@ -101,4 +102,4 @@ def test_fewer_rectangles_on_ties():
 
 
 def test_through_solve():
-    assert solve(M, 3, method="exact") == exact_k3(M)
+    assert solve(M, 3, method="guillotine") == exact_k3(M)

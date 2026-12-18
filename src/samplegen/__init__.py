@@ -1,4 +1,5 @@
-"""samplegen: synthetic sample generation and sample file I/O.
+"""samplegen: sample files (format, reading and writing, checks) and hand-made reference samples.
 
-The samples and their format are described in samples/README.md. May import ``rectapprox``; the opposite is not allowed.
+The format is described in samples/README.md. May import ``rectapprox``; the opposite is not
+allowed.
 """

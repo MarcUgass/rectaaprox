@@ -2,7 +2,7 @@
 
 The **exact optimum for any `k`**, found by a MILP (mixed-integer linear programming)
 solver, as long as it finishes within the time limit. It is slow on large matrices, so it
-is meant as a **reference** to measure how far the fast methods (`strips`, `beam`, `chords`,
+is meant as a **reference** to measure how far the fast methods (`strips`, `chords`,
 `guillotine`) are from the optimum when `k ≥ 4`, where none of them guarantees it.
 
 ```python
@@ -91,7 +91,5 @@ In the benchmark (`experiments/benchmark.py`), the variants `milp-highs`, `milp-
 methods, the summary shows how far each method is from the optimum on the samples where the
 MILP proved it.
 
-On the 604 synthetic samples the optimum was proven in 545 for k = 4 and 5. It is the dashed line
-in the charts of [`results/Synthetic/`](../../../../results/Synthetic/). To draw that line in
-another run without solving the MILP again, pass a run that has it:
-`--reference results/<milp-run>`.
+On the earlier set of 604 synthetic test shapes the optimum was proven in 545 for k = 4 and 5.
+In the charts of the benchmark it is the dashed line.

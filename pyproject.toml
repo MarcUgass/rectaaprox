@@ -16,9 +16,6 @@ experiments = ["matplotlib", "pandas", "ipykernel"]
 # Optional MILP solvers for method="milp" (imported only when used; the library still
 # needs only numpy). Several backends are compared before keeping the best ones.
 milp = ["scipy", "ortools", "pyscipopt"]
-# Only needed to convert external datasets stored as PyTorch files (FloorSet).
-# CPU build is enough: pip install torch --index-url https://download.pytorch.org/whl/cpu
-floorset = ["torch"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

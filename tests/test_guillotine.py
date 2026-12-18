@@ -8,7 +8,7 @@ import pytest
 
 from rectapprox import evaluate, solve
 from rectapprox.solvers.guillotine import exact_k2, exact_k3, guillotine, guillotine_table, kadane_k1
-from samplegen.io import load_samples
+from helpers import random_modules
 from samplegen.reference import reference_stairs
 
 M = reference_stairs().M
@@ -23,18 +23,14 @@ def test_dedicated_solvers_for_k_up_to_3():
     assert guillotine(M, 1, compress=False) == kadane_k1(M)
     assert guillotine(M, 2, compress=False) == exact_k2(M)
     assert guillotine(M, 3, compress=False) == exact_k3(M)
-    for k in (1, 2, 3):
-        assert solve(M, k, method="exact") == guillotine(M, k)
-    with pytest.raises(NotImplementedError):
-        solve(M, 4, method="exact")  # exact only where it is optimal
-    with pytest.raises(ValueError, match="k1_algorithm"):
-        guillotine(M, 1, k1_algorithm="fast")
+    for k in (1, 2, 3, 4):
+        assert solve(M, k, method="guillotine") == guillotine(M, k)
 
 
 def test_table_same_as_exact_for_k_up_to_3():
     """Every set of at most 3 disjoint rectangles is guillotine: same error and count."""
     rng = np.random.default_rng(2)
-    matrices = [s.M for s in load_samples("samples/synthetic", level="mini")[:40]]
+    matrices = random_modules(40)
     matrices += [(rng.random((rng.integers(2, 8), rng.integers(2, 8))) < 0.6).astype(int)
                  for _ in range(40)]
     for m in matrices:
@@ -43,7 +39,7 @@ def test_table_same_as_exact_for_k_up_to_3():
         for k in (1, 2, 3):
             for compress in (True, False):
                 got = guillotine_table(m, k, compress=compress)
-                ref = solve(m, k, method="exact")
+                ref = guillotine(m, k, compress=False)
                 assert evaluate(m, got).total == evaluate(m, ref).total
                 assert len(got) == len(ref)
 
@@ -77,5 +73,4 @@ def test_weights_and_method():
     w = np.random.default_rng(0).random(M.shape) + 0.5
     for k in (1, 2, 3):
         assert evaluate(M, guillotine_table(M, k, w, compress=False), w).total == pytest.approx(
-            evaluate(M, solve(M, k, w, method="exact", compress=False), w).total)
-    assert solve(M, 4, method="guillotine") == guillotine(M, 4)
+            evaluate(M, guillotine(M, k, w, compress=False), w).total)

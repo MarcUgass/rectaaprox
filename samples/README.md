@@ -1,13 +1,12 @@
 # Samples
 
 Test instances for the algorithm that approximates a floorplan module (a boolean
-matrix) with at most *k* disjoint rectangles. Samples come from several **data
+matrix) with at most *k* disjoint rectangles. Samples can come from several **data
 sources**; each one has its own folder with the same file format.
 
-| Source | Folder | What it contains | Samples |
-|---|---|---|---|
-| Synthetic | [`synthetic/`](synthetic/README.md) | Shapes produced by our generator: test shapes with a known optimum and realistic staircase shapes, plus one hand-made reference sample | 604 |
-| FloorSet-Prime | [`floorset/`](floorset/README.md) | Blocks of complete floorplans from the FloorSet-Prime test set (Intel Labs), converted to matrices. **Not stored in the repository: build them locally** (see its README) | 6,398 |
+A new set of instances, closer to real floorplans, is in preparation; until then this folder
+only describes the format. A hand-made reference instance is available in Python:
+`samplegen.reference.reference_stairs()` (9 × 9 staircase, `k_zero = 5`).
 
 ## Common format
 
@@ -17,8 +16,7 @@ Every source folder contains:
 <source>/
 ├── README.md            how the samples of this source were obtained
 ├── index.csv            one row per sample (for filtering)
-├── json/<name>.json     one complete sample per file (source of truth)
-└── png/<level>/...      overview sheets to inspect the shapes
+└── json/<name>.json     one complete sample per file (source of truth)
 ```
 
 Each JSON file has the same fields:
@@ -26,22 +24,24 @@ Each JSON file has the same fields:
 | Field | Meaning |
 |---|---|
 | `name` | Unique name |
-| `source` | `synthetic`, `reference` or the external dataset (`floorset`) |
-| `shape` | Shape family (synthetic) or `block` (external datasets) |
-| `level` | Size level: `mini` (4–7), `small` (8–15), `medium` (16–31), `large` (32–50) |
+| `source` | Where the sample comes from (`synthetic`, `reference`, an external dataset…) |
+| `shape` | Shape family, or any label the source uses |
+| `level` | Size level (a label used to group results) |
 | `N`, `C` | Rows and columns of the matrix |
 | `weight_mode` | How cell weights were built (`uniform` = every cell weighs 1) |
 | `seed` | Random seed (synthetic only) |
 | `k_zero` | Minimum number of disjoint rectangles that cover the shape exactly (see [What is `k_zero`?](#what-is-k_zero)) |
-| `meta` | Source-specific details (e.g. the original polygon of a FloorSet block) |
+| `meta` | Source-specific details |
 | `M` | The matrix, rows from top to bottom: `1` = module cell, `0` = anything else |
 | `A` | Cell weights (`null` = every cell weighs 1) |
 
 Loading from Python:
 
 ```python
-from samplegen.io import load_samples
-samples = load_samples("samples/floorset", level="small")
+from samplegen.io import load_samples, write_index, write_sample
+write_sample(sample, "samples/<source>")      # json/<name>.json
+write_index("samples/<source>")               # rebuild index.csv
+samples = load_samples("samples/<source>", level="small")   # filters on index.csv columns
 samples[0].M   # numpy boolean matrix
 ```
 
@@ -98,16 +98,10 @@ U shape        r = 2, g = 0  →  k_zero = 3        cross          r = 4, g = 2 
 4. **Result:** `r − g + 1`.
 
 The tests compare the formula with a brute-force search (trying every way of splitting
-the shape into rectangles) on all shape families and on hundreds of random shapes; they
+the shape into rectangles) on hand-checked shapes and on a hundred random shapes; they
 always agree.
 
-## Building the samples
+## Checking a sample
 
-```bash
-.venv/bin/python -m samplegen synthetic --clean   # synthetic samples
-.venv/bin/python -m samplegen floorset --clean    # FloorSet (needs the original files and PyTorch)
-.venv/bin/python experiments/render_samples.py --samples samples/<source>   # overview sheets
-```
-
-New sources are added as a converter in `src/samplegen/sources/` that writes to
-`samples/<source>/` with this format.
+`samplegen.validate.validate_sample(sample)` raises an error if the matrix or the weights are
+not valid, the module is not a single piece without holes, or the stored `k_zero` is wrong.

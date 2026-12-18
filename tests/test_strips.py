@@ -5,7 +5,7 @@ import numpy as np
 from rectapprox import Rectangle, evaluate, solve
 from rectapprox.ranges import best_range, best_ranges
 from rectapprox.solvers import strips
-from samplegen.io import load_samples
+from helpers import random_modules
 from samplegen.reference import reference_stairs
 
 M = reference_stairs().M  # optimal errors: 6 (k=1), 3 (k=2), 2 (k=3)
@@ -34,12 +34,12 @@ def test_equal_rows_give_one_rectangle_without_compression():
 
 
 def test_valid_and_never_better_than_the_optimum():
-    for s in load_samples("samples/synthetic", level="small"):
+    for m in random_modules(40, 8, 15, seed=3):
         for k in (1, 2, 3):
-            rects = strips(s.M, k)
+            rects = strips(m, k)
             assert len(rects) <= k
             # evaluate also checks that they are disjoint
-            assert evaluate(s.M, rects).total >= evaluate(s.M, solve(s.M, k, method="exact")).total
+            assert evaluate(m, rects).total >= evaluate(m, solve(m, k, method="guillotine")).total
 
 
 def test_weights():
@@ -47,7 +47,7 @@ def test_weights():
     for _ in range(50):
         m, w = rng.random((6, 7)) < 0.6, rng.integers(1, 5, (6, 7))
         for k in (1, 2, 3):
-            best = evaluate(m, solve(m, k, w, method="exact"), w).total
+            best = evaluate(m, solve(m, k, w, method="guillotine"), w).total
             assert evaluate(m, solve(m, k, w, method="strips"), w).total >= best
 
 

@@ -1,11 +1,11 @@
-# Straight cuts (`method="guillotine"`, and `method="exact"` for k ≤ 3)
+# Straight cuts (`method="guillotine"`)
 
 One method for every `k`, built on **guillotine cuts** (straight lines that cross the whole
 region):
 
 | k | Function | File | Optimal? |
 |---|---|---|---|
-| 1 | `kadane_k1` (default) or `exact_k1` (`k1_algorithm="brute"`) | `k1.py` | ✅ yes |
+| 1 | `kadane_k1`: the best rectangle | `k1.py` | ✅ yes |
 | 2 | `exact_k2`: one cut | `k2.py` | ✅ yes |
 | 3 | `exact_k3`: two levels of cuts | `k3.py` | ✅ yes |
 | ≥ 4 | `guillotine_table`: table over every region | `dp.py` | best solution that straight cuts can separate (can miss "pinwheels") |
@@ -13,7 +13,6 @@ region):
 ```python
 from rectapprox import solve
 solve(M, 3, method="guillotine")   # optimal
-solve(M, 3, method="exact")        # the same; "exact" refuses k >= 4
 solve(M, 4, method="guillotine")   # best guillotine solution
 ```
 
@@ -29,8 +28,7 @@ a smaller error.
 
 | File | Function | k | Cost on an N × C matrix | Time (50 × 50) |
 |---|---|---|---|---|
-| `k1.py` | `kadane_k1(matrix, weights=None)` (default) | 1 | N² row bands, one pass over the columns | ~1 ms |
-| `k1.py` | `exact_k1(matrix, weights=None)` (reference) | 1 | N²·C² rectangles, one at a time | ~0.25 s |
+| `k1.py` | `kadane_k1(matrix, weights=None)` | 1 | N² row bands, one pass over the columns | ~1 ms |
 | `k2.py` | `exact_k2(matrix, weights=None)` | 2 | N² row bands, one pass over the columns | ~7 ms |
 | `k3.py` | `exact_k3(matrix, weights=None)` | 3 | N²·C + N·C² (bands of rows and of columns) | ~30 ms |
 
@@ -48,10 +46,11 @@ error = total weight of the module − sum of the gains of the rectangles
 
 ---
 
-## k = 1: try every rectangle (`k1.py`)
+## k = 1: the best rectangle (`k1.py`)
 
-The best single rectangle is the one with the largest gain. The solver simply tries all
-of them (every top row, bottom row, left column and right column) and keeps the best.
+The best single rectangle is the one with the largest gain. The simplest way to find it is
+to try all of them (every top row, bottom row, left column and right column) and keep the
+best: N²·C² rectangles.
 
 ```
 for r1 < r2, c1 < c2:            # every rectangle M[r1:r2, c1:c2]
@@ -71,7 +70,7 @@ Example (L shape, error 1 whatever the choice):
          whole matrix M[0:2, 0:2]: gain +2   (3 ones − 1 zero)
 ```
 
-### Faster: Kadane's method (`kadane_k1`)
+### Faster: Kadane's method (`kadane_k1`, the one used)
 
 Fix a band of rows `r1:r2` and let `P[c]` be the gain of its first `c` columns
 (`P[0] = 0`, prefix sums). The gain of columns `c1:c2` is `P[c2] − P[c1]`, so the best
@@ -92,12 +91,8 @@ lowest so far   0   0   0   0   0   0   0
 P − lowest          1   2   1   2   3   2   → best: c2 = 5, starting at c1 = 0, gain 3
 ```
 
-Both are exact and always reach the same gain (on ties they may pick different
-rectangles). In `solve` the option `k1_algorithm` chooses one: `"kadane"` (the default) or
-`"brute"`, kept as the reference that is easy to verify:
-`solve(M, 1, method="exact", k1_algorithm="brute")`. On the synthetic samples Kadane takes
-0.4 ms per sample on average against 83 ms for the brute force (3.5 ms against 730 ms at
-most).
+It always reaches the same gain as trying every rectangle (the tests check it; on ties it
+may pick a different rectangle), about 200 times faster.
 
 ---
 
@@ -268,9 +263,8 @@ All the bands that start at the same row are processed together with numpy. Cost
 instead of N²·C² (on the synthetic samples, 3.3 ms per sample on average instead of
 24.8 ms, with exactly the same rectangles).
 
-To see these steps on any matrix: `python experiments/trace_k2.py --matrix "110,110,000,000,011"`
-(the two rectangles found there do not touch the cut line at all: the running maximum
-also keeps rectangles that end or start further away from it).
+The two rectangles found do not need to touch the cut line: the running maximum also keeps
+rectangles that end or start further away from it.
 
 ### Details
 
@@ -353,7 +347,7 @@ over the cuts).
 
 ## Option `compress` (default `True`): a smaller matrix, the same optimum
 
-`method="guillotine"` (and `method="exact"`) first merges **identical consecutive rows**,
+`method="guillotine"` first merges **identical consecutive rows**,
 then identical consecutive columns (`rectapprox/compress.py`), solves the smaller matrix
 with weights (each cell weighs as many original cells as it stands for) and stretches the
 rectangles back:
@@ -382,8 +376,8 @@ exists in the compressed matrix. The same holds for columns.
 For now it only merges rows and columns when there are no weights or all weights are
 equal; with different weights the matrix is solved as it is. `compress=False` solves the
 original matrix (same optimum, slower). On the synthetic samples compression makes the
-exact solvers about 3× faster (k = 3: 17.7 → 6.0 ms on average, measured in the same run), and 12× on FloorSet-Prime,
-whose shapes have many repeated rows and columns; its time then depends on how many
+exact solvers about 3× faster (k = 3: 17.7 → 6.0 ms on average, measured in the same run),
+and much more on shapes with many repeated rows and columns; its time then depends on how many
 **different** rows and columns the shape has, not on the size of the matrix.
 
 ---
@@ -401,7 +395,7 @@ solvers with independent judges, on random matrices with and without weights:
   the other, solving each side again) on larger ones.
 
 They must always reach the same error. On the reference staircase sample the optimal errors
-are 6 (k = 1), 3 (k = 2) and 2 (k = 3). With k = 3 every synthetic sample that can be covered
+are 6 (k = 1), 3 (k = 2) and 2 (k = 3). With k = 3 every random test shape that can be covered
 by three rectangles (`k_zero ≤ 3`) is covered exactly.
 
 ---
@@ -444,20 +438,13 @@ fewer rectangles wins, as in the other methods.
 
 Cost: about k²·N²·C²·(N + C)/6 operations and k + 2 tables of (N + 1)²·(C + 1)² numbers,
 so it relies on the compression (`compress=True`, the default). For k ≤ 3 the table gives
-exactly the same result as the dedicated solvers (checked on every synthetic sample) and is
+exactly the same result as the dedicated solvers (checked in the tests) and is
 faster on small compressed matrices, but up to ~10× slower on large ones, so
 `method="guillotine"` only uses it from k = 4.
 
 ### Results for k ≥ 4
 
-604 synthetic samples; run [`results/Synthetic/`](../../../../results/Synthetic/). The optimum
-is known (proven by a MILP) in 545 of them:
-
-| k | Mean error | At the optimum | Median time | Mean time | Slowest |
-|---|---|---|---|---|---|
-| 4 | 3.8 % | 545 / 545 | 0.8 ms | 34 ms | 1.0 s |
-| 5 | 2.5 % | 539 / 545 | 1.1 ms | 54 ms | 1.7 s |
-
-So it is nearly always optimal, and the few misses are pinwheels. It is only slow on large
-shapes with many different rows and columns; [`strips`](../strips/README.md) takes about
-0.5 ms on average there, with 4.5 % and 3.1 % of error.
+On the earlier set of 604 synthetic test shapes (up to 50 × 50), where a MILP proved the
+optimum of 545, it was optimal in all 545 with k = 4 and in 539 with k = 5 (the misses are
+pinwheels). The median time was about 1 ms, but up to 1–2 s on large shapes with many
+different rows and columns; [`strips`](../strips/README.md) takes about 0.5 ms there.

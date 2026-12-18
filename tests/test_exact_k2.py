@@ -7,8 +7,9 @@ import pytest
 
 from rectapprox import Rectangle as R
 from rectapprox import evaluate, solve
-from rectapprox.solvers import exact_k1, exact_k2
-from samplegen.io import load_samples
+from rectapprox import k_zero
+from rectapprox.solvers import exact_k2, kadane_k1
+from helpers import random_modules
 from samplegen.reference import reference_stairs
 
 M = reference_stairs().M  # optimum for k = 2: error 3
@@ -58,20 +59,20 @@ def test_rectangle_returns_a_single_rectangle():
 def test_two_blocks_need_two_rectangles():
     m = np.array([[1, 1, 0, 1, 1],
                   [1, 1, 0, 1, 1]])
-    assert exact_k1(m) == [R(0, 2, 0, 5)]  # one rectangle has to cover the gap
+    assert kadane_k1(m) == [R(0, 2, 0, 5)]  # one rectangle has to cover the gap
     rects = exact_k2(m)
     assert sorted(rects, key=lambda r: r.c1) == [R(0, 2, 0, 2), R(0, 2, 3, 5)]
     assert evaluate(m, rects).total == 0
 
 
 def test_never_worse_than_k1_and_exact_when_k_zero_at_most_2():
-    for s in load_samples("samples/synthetic", level="mini"):
-        e1 = evaluate(s.M, exact_k1(s.M)).total
-        e2 = evaluate(s.M, exact_k2(s.M)).total
-        assert e2 <= e1, s.name
-        if s.k_zero <= 2:
-            assert e2 == 0, s.name
+    for m in random_modules(60):
+        e1 = evaluate(m, kadane_k1(m)).total
+        e2 = evaluate(m, exact_k2(m)).total
+        assert e2 <= e1, m.astype(int)
+        if k_zero(m) <= 2:
+            assert e2 == 0, m.astype(int)
 
 
 def test_solve_k2():
-    assert solve(M, 2, method="exact") == exact_k2(M)
+    assert solve(M, 2, method="guillotine") == exact_k2(M)

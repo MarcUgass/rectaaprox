@@ -4,7 +4,7 @@ Each figure has four panels:
 
 (a) error vs time      mean relative error against mean time: which method pays off
 (b) time vs size       time against matrix size N·C: how the time grows
-(c) error per group    mean relative error per group of samples: where each method fails
+(c) error per group    mean relative error per group of samples (for now, their source)
 (d) error vs size      relative error against N·C: does it get worse with size?
 
 In (b) and (d) every sample is a faint dot and each method has a line with the median
@@ -12,7 +12,7 @@ per size range. A method keeps the same colour and marker in every figure.
 
 Optionally (``best=best_known(...)``) a dashed black line marks the **optimum** in the error
 panels (a), (c) and (d): the proven optimum of each sample (an exact method, or a MILP that
-reached "optimal", in this run or a reference run) or, where none is proven, the best
+reached "optimal") or, where none is proven, the best
 solution found by any method. The legend says how many are proven.
 
 To compare means over the same samples, pass the rows through ``common_samples`` first
@@ -30,7 +30,6 @@ COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a
           "#8c564b", "#5f6b7a", "#0aa2c0", "#9e9a00", "#b3007d", "#1b3a8a", "#7cb342", "#d4a373"]
 MARKERS = ["o", "s", "^", "D", "v", "P", "X", "*", "h", "p"]
 TEXT, TEXT_2, GRID = "#191919", "#666666", "#e6e6e6"
-GROUP_ORDER = ["random", "families", "realistic", "reference"]
 
 
 def load_runs(*folders) -> pd.DataFrame:
@@ -40,7 +39,7 @@ def load_runs(*folders) -> pd.DataFrame:
     of time with no solution has no result to evaluate).
 
     Column ``variant`` = the method label; if the same label appears in several runs it
-    gets the run date appended (an old ``beam`` may not be today's ``beam``).
+    gets the run date appended (an old ``strips`` may not be today's ``strips``).
     ``df.attrs["runs"]`` keeps the ``run.json`` of each folder (when it exists).
     """
     frames, infos = [], {}
@@ -117,7 +116,7 @@ def styles(variants) -> dict:
     names = list(dict.fromkeys(variants))
     slots, used = {}, set()
     for v in names:  # fixed slot for the first variant of each known name
-        base = v.split(" (")[0]  # "beam (2026-11-27...)" -> "beam"
+        base = v.split(" (")[0]  # "strips (2026-11-27...)" -> "strips"
         if base in known and known.index(base) not in used:
             slots[v] = known.index(base)
             used.add(slots[v])
@@ -260,8 +259,7 @@ def plot_k(df: pd.DataFrame, k: int, style: dict | None = None, best: pd.DataFra
     _clean(d, "(d) error vs size · line = median per size range")
 
     # (c) error per group
-    groups = [g for g in GROUP_ORDER if g in set(data["group"])]
-    groups += sorted(set(data["group"]) - set(groups))
+    groups = sorted(set(data["group"]))
     width = 0.8 / max(1, len(variants))
     x = np.arange(len(groups))
     for i, v in enumerate(variants):
@@ -301,37 +299,9 @@ def plot_k(df: pd.DataFrame, k: int, style: dict | None = None, best: pd.DataFra
     left_out = df.attrs.get("left_out", {}).get(k)
     if left_out is not None:
         title += f" solved by every method ({left_out} left out)"
-    if df.attrs.get("subset"):
-        title += f" · {df.attrs['subset']}"
     fig.suptitle(title, x=0.01, ha="left", fontsize=13, color=TEXT)
     fig.tight_layout(rect=(0, 0.05, 1, 0.97))
     return fig
-
-
-SPLIT_FOLDERS = {True: ("optimum_proven", "only the samples with a proven optimum"),
-                 False: ("optimum_unknown", "only the samples without a proven optimum")}
-
-
-def split_by_optimum(df: pd.DataFrame, best: pd.DataFrame) -> dict:
-    """{folder name: rows} splitting each k into the samples with and without a proven
-    optimum, only for the k where both parts exist (e.g. a MILP that skipped the largest
-    models). Each part keeps ``df.attrs`` plus ``attrs["subset"]`` (a title for the charts)."""
-    parts = {}
-    for k, data in df.groupby("k"):
-        known = best[best.index.get_level_values("k") == k].droplevel("k")["proven"]
-        proven = data["name"].map(known).fillna(False).astype(bool)
-        if proven.all() or not proven.any():
-            continue
-        for flag in (True, False):
-            parts.setdefault(SPLIT_FOLDERS[flag][0], []).append(data[proven == flag])
-    out = {}
-    for flag in (True, False):
-        folder, subset = SPLIT_FOLDERS[flag]
-        if folder in parts:
-            frame = pd.concat(parts[folder])
-            frame.attrs = {**df.attrs, "subset": subset}
-            out[folder] = frame
-    return out
 
 
 def save_charts(df: pd.DataFrame, folder: Path, best: pd.DataFrame | None = None) -> list[Path]:

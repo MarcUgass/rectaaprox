@@ -79,18 +79,9 @@ def test_known_shapes(shape, expected):
 
 
 def test_matches_brute_force_on_random_shapes():
-    from samplegen.shapes import make_cut, make_free
+    from helpers import random_modules
 
-    rng = np.random.default_rng(0)
-    for i in range(150):
-        n_rows, n_cols = (int(v) for v in rng.integers(4, 7, size=2))
-        try:
-            if i % 2:
-                m = make_free(n_rows, n_cols, int(rng.integers(1, 3)), rng)
-            else:
-                m = make_cut(n_rows, n_cols, int(rng.integers(1, 5)), rng, notch=bool(i % 4))
-        except RuntimeError:  # some small sizes cannot hold the shape
-            continue
+    for m in random_modules(100, 4, 6):
         assert k_zero(m) == brute_force_k_zero(m), m.astype(int)
 
 

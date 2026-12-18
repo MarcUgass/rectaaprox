@@ -6,7 +6,7 @@ import pytest
 from rectapprox import Rectangle as R
 from rectapprox import evaluate, solve
 from rectapprox.compress import compress
-from samplegen.io import load_samples
+from helpers import random_modules
 from samplegen.reference import reference_stairs
 
 M = reference_stairs().M  # rows 1-3 are identical
@@ -42,7 +42,7 @@ def test_same_error_in_both_matrices():
         if not m.any():
             continue
         c = compress(m)
-        rects = solve(c.matrix, 2, c.weights, method="exact")
+        rects = solve(c.matrix, 2, c.weights, method="guillotine")
         assert evaluate(m, c.expand(rects)).total == pytest.approx(
             evaluate(c.matrix, rects, c.weights).total)
 
@@ -63,19 +63,20 @@ def test_different_weights_leave_the_matrix_as_it_is():
 
 @pytest.mark.parametrize("k", [1, 2, 3])
 def test_exact_with_compression_reaches_the_same_optimum(k):
+    """guillotine is exact for k <= 3: with and without compression, the same error."""
     rng = np.random.default_rng(k)
     matrices = [M] + [with_repeats(rng) for _ in range(40)]
-    matrices += [s.M for s in load_samples("samples/synthetic", level="small")]
+    matrices += random_modules(30, 8, 15, seed=k)
     for m in matrices:
         if not m.any():
             continue
-        plain = evaluate(m, solve(m, k, method="exact", compress=False)).total
-        rects = solve(m, k, method="exact", compress=True)
+        plain = evaluate(m, solve(m, k, method="guillotine", compress=False)).total
+        rects = solve(m, k, method="guillotine", compress=True)
         assert len(rects) <= k
         assert evaluate(m, rects).total == pytest.approx(plain)  # evaluate also checks overlaps
 
 
-@pytest.mark.parametrize("method", ["beam"])
+@pytest.mark.parametrize("method", ["strips", "chords"])
 def test_heuristics_with_compression_give_valid_solutions(method):
     """Heuristics on the compressed matrix: valid (disjoint) and never better than exact."""
     rng = np.random.default_rng(7)
@@ -85,10 +86,10 @@ def test_heuristics_with_compression_give_valid_solutions(method):
         for k in (1, 2, 3):
             rects = solve(m, k, method=method, compress=True)
             assert len(rects) <= k
-            assert evaluate(m, rects).total >= evaluate(m, solve(m, k, method="exact")).total - 1e-9
+            assert evaluate(m, rects).total >= evaluate(m, solve(m, k, method="guillotine")).total - 1e-9
 
 
 def test_solve_compressed_is_what_the_option_does():
     from rectapprox.compress import solve_compressed
-    from rectapprox.solvers import beam_search
-    assert solve(M, 3, method="beam", compress=True) == solve_compressed(beam_search, M, 3)
+    from rectapprox.solvers import strips
+    assert solve(M, 3, method="strips", compress=True) == solve_compressed(strips, M, 3)
